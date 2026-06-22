@@ -72,6 +72,28 @@ def _heading_lettered(doc, letter, text):
 _PERSON_HONORIFICS = ("mr.", "mrs.", "ms.", "miss", "dr.", "shri", "smt.", "smt", "shri.")
 
 
+def _has_value(v):
+    """True if v is non-blank (None / empty string / whitespace all return False)."""
+    return v is not None and str(v).strip() != ""
+
+
+def _rpts_for_aoc2(rpts):
+    """RPT rows that should appear in Form AOC-2.
+    Rule (per CA/CS workflow): a row goes into AOC-2 only when its 'Salient
+    Terms (Value during year)' column (H) has data — meaning a transaction
+    actually occurred during the FY."""
+    return [r for r in rpts if _has_value(r.get("salient_terms"))]
+
+
+def _rpts_for_resolution(rpts):
+    """RPT rows that should produce a §188 approval Resolution (Notice item +
+    Explanatory Statement + Certified True Copy page).
+    Rule: a row triggers a resolution only when its 'Max Aggregate Value
+    Approved' column (I) has data — meaning the company is asking
+    shareholders to approve a value cap."""
+    return [r for r in rpts if _has_value(r.get("max_value"))]
+
+
 def _ms_prefix(name):
     """M/s prefix removed globally per user preference. Always returns ''."""
     return ""
@@ -213,7 +235,11 @@ def section_notice(doc, data):
     toggles = data["toggles"]
     aud = data["auditor"]
     regs = data.get("regularizations", []) if yes(toggles, "RegulariseAdditionalDirector") else []
-    rpts = data.get("rpts", []) if yes(toggles, "RPT_Required") else []
+    # Notice / Explanatory Statement only show RPT rows that need a §188
+    # approval Resolution — i.e. rows where Max Aggregate Value (col I) is
+    # filled. Rows with only Salient Terms (col H) appear in AOC-2 only.
+    rpts_all = data.get("rpts", []) if yes(toggles, "RPT_Required") else []
+    rpts = _rpts_for_resolution(rpts_all)
 
     add_centered_heading(doc, "NOTICE", size=13, underline=True)
 
@@ -439,7 +465,10 @@ def section_directors_report(doc, data):
     sc = data["share_capital"]
     aud = data["auditor"]
     regs = data.get("regularizations", []) if yes(toggles, "RegulariseAdditionalDirector") else []
+    # Full RPT list \u2014 DR \u00a728(6) decides whether the "AOC-2 annexed" branch
+    # fires based on per-row col H / col I presence, not the global toggle.
     rpts = data.get("rpts", []) if yes(toggles, "RPT_Required") else []
+    rpts_with_data = [r for r in rpts if _has_value(r.get("salient_terms")) or _has_value(r.get("max_value"))]
 
     add_centered_heading(doc, "DIRECTOR\u2019S REPORT", size=13, underline=True)
 
@@ -746,13 +775,28 @@ def section_directors_report(doc, data):
             suf = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
         return f"{n}{suf} {d.strftime('%B')}, {d.year}"
 
+    # First: render verbatim any free-text description the user wrote on the
+    # Directors tab (col H). One paragraph per director. This covers cases
+    # the auto-sentence below can't (e.g. resignations, KMP notes, terms).
+    # Track which DINs we've already covered so we don't double-up below.
+    dins_with_description = set()
+    for d in data["directors"]:
+        desc = (d.get("description") or "").strip()
+        if desc:
+            add_para(doc, "")
+            _justify(doc, desc)
+            if d.get("din"):
+                dins_with_description.add(str(d["din"]).strip())
+
+    # Then: for each regularization that DOESN'T already have a description,
+    # emit the standard auto-generated sentence.
     for dc in regs:
+        if str(dc.get("din", "")).strip() in dins_with_description:
+            continue
         add_para(doc, "")
         appt_dt = _parse_ddmmyyyy(dc.get("appt_date", ""))
         appt_words = _date_short_words(dc.get("appt_date", ""))
         agm_words = agm.get("date_words") or _date_short_words(agm.get("date", ""))
-        # If appointment is AFTER FY end → "After the end of financial year, …"
-        # else (during the FY) → "During the year, …"
         if fy_end_dt and appt_dt and appt_dt > fy_end_dt:
             lead = "After the end of financial year"
         else:
@@ -947,7 +991,9 @@ def section_directors_report(doc, data):
         _justify(doc, "That the Company is not required to establish the vigil mechanism for directors and employees to report the genuine concerns hence the disclosures under section 177(10) of the Companies Act, 2013 are not applicable on the company.")
 
     _heading_lettered(doc, "6", "Particulars of contracts or arrangements with related parties:")
-    if yes(toggles, "RPT_Required"):
+    # Yes branch fires if ANY RPT row has data (col H or col I) \u2014 the global
+    # toggle is no longer the deciding factor; per-row data is.
+    if rpts_with_data:
         _justify(doc, "During the year under review, the Company entered into contracts or arrangements with its related parties referred to in Section 188(1) of the Companies Act, 2013. Disclosures in Form AOC-2 in terms of Section 134(3)(h) of the Companies Act, 2013 and Rule 8 of the Companies (Accounts) Rules, 2014 is included in this report as (\u201cAnnexure-A\u201d) and forms an integral part of this report.")
     else:
         _justify(doc, "During the year under review, the Company did not enter into any contracts or arrangements with its related parties referred to in Section 188(1) of the Companies Act, 2013.")
@@ -1000,7 +1046,11 @@ def section_aoc2(doc, data):
     add_run(p, "*Name of the Company: ", bold=True)
     add_run(p, data["company"]["name"], bold=True)
 
-    rpts = data.get("rpts", []) if yes(data["toggles"], "RPT_Required") else []
+    # AOC-2 only lists RPT rows that have Salient Terms (col H) — meaning a
+    # real transaction occurred during the FY. Rows where only col I (Max
+    # Aggregate Value) is filled go to the Resolution, not here.
+    rpts_all = data.get("rpts", []) if yes(data["toggles"], "RPT_Required") else []
+    rpts = _rpts_for_aoc2(rpts_all)
 
     # ---- Section 1: Not at arm's length ----
     add_para(doc, "")
@@ -1315,7 +1365,9 @@ def section_resolution_director(doc, data):
 def section_resolution_rpt(doc, data):
     if not yes(data["toggles"], "RPT_Required"):
         return
-    rpts = data.get("rpts", [])
+    # Only RPT rows with Max Aggregate Value (col I) need a §188 approval
+    # resolution. Rows with only Salient Terms (col H) appear in AOC-2 only.
+    rpts = _rpts_for_resolution(data.get("rpts", []))
     if not rpts:
         return
     agm = data["agm"]
@@ -1726,7 +1778,7 @@ def build_final_set(data, out_path):
         _begin_portrait_page(doc, data)
 
     # 9. Resolution - RPT
-    if yes(data["toggles"], "RPT_Required") and data.get("rpts"):
+    if yes(data["toggles"], "RPT_Required") and _rpts_for_resolution(data.get("rpts", [])):
         _new_page_with_letterhead(doc, data)
         section_resolution_rpt(doc, data)
 
