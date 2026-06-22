@@ -13,6 +13,7 @@ using the project root as the work directory.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -60,34 +61,61 @@ def _master_path(app_dir: str) -> str:
     return os.path.join(app_dir, "master", "Master_Input.xlsx")
 
 
-def _ist_timestamp() -> str:
+def _ist_timestamp():
     """Current time in Asia/Kolkata as YYYY-MM-DD_HH-MM-SS — filesystem-safe.
 
-    On Windows, Python's `zoneinfo` stdlib has no IANA data unless the
-    `tzdata` package is bundled. We try ZoneInfo first (best accuracy on
-    future tz changes), then fall back to a fixed +05:30 offset — which is
-    correct forever since IST never observes DST.
+    Returns None if every method of getting a time fails (theoretically
+    impossible, but the caller falls back to a serial number just in case).
     """
-    from datetime import datetime, timezone, timedelta
     try:
-        from zoneinfo import ZoneInfo  # Python 3.9+
-        now = datetime.now(ZoneInfo("Asia/Kolkata"))
+        from datetime import datetime, timezone, timedelta
+        try:
+            from zoneinfo import ZoneInfo  # Python 3.9+
+            now = datetime.now(ZoneInfo("Asia/Kolkata"))
+        except Exception:
+            # ImportError (no zoneinfo) or ZoneInfoNotFoundError (zoneinfo
+            # loaded but no IANA database — typical Windows case). IST is a
+            # fixed +05:30 with no DST, so the offset fallback is always right.
+            now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        return now.strftime("%Y-%m-%d_%H-%M-%S")
     except Exception:
-        # Catches both ImportError (no zoneinfo) AND ZoneInfoNotFoundError
-        # (zoneinfo loaded but no IANA database — typical Windows case).
-        now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    return now.strftime("%Y-%m-%d_%H-%M-%S")
+        return None
+
+
+def _next_serial(out_dir: str) -> int:
+    """Look at existing Final_Set_*.docx files in `out_dir` and return the
+    smallest positive integer not yet used as a serial."""
+    if not os.path.isdir(out_dir):
+        return 1
+    used = set()
+    for name in os.listdir(out_dir):
+        m = re.match(r"^Final_Set_(\d+)\.docx$", name)
+        if m:
+            used.add(int(m.group(1)))
+    n = 1
+    while n in used:
+        n += 1
+    return n
 
 
 def _output_path(app_dir: str) -> str:
     """Where Final_Set.docx is written.
 
-    Every run gets its own timestamped file so previous outputs are never
-    overwritten — useful when iterating on the Master before the final sign-off.
-    Timestamp is in IST (Asia/Kolkata), e.g.:
+    Every run gets its own filename so previous outputs are never overwritten.
+    Preferred naming uses an IST timestamp:
         output/Final_Set_2026-09-30_15-04-12_IST.docx
+
+    If timestamp generation fails (e.g. zoneinfo + datetime both error on a
+    broken system), we fall back to a serial number based on what's already
+    in the output folder:
+        output/Final_Set_1.docx, Final_Set_2.docx, ...
     """
-    return os.path.join(app_dir, "output", f"Final_Set_{_ist_timestamp()}_IST.docx")
+    out_dir = os.path.join(app_dir, "output")
+    ts = _ist_timestamp()
+    if ts:
+        return os.path.join(out_dir, f"Final_Set_{ts}_IST.docx")
+    # Fallback: serial number
+    return os.path.join(out_dir, f"Final_Set_{_next_serial(out_dir)}.docx")
 
 
 def _open_path(path: str) -> None:
