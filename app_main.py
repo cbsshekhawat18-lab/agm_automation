@@ -61,13 +61,20 @@ def _master_path(app_dir: str) -> str:
 
 
 def _ist_timestamp() -> str:
-    """Current time in Asia/Kolkata as YYYY-MM-DD_HH-MM-SS — filesystem-safe."""
+    """Current time in Asia/Kolkata as YYYY-MM-DD_HH-MM-SS — filesystem-safe.
+
+    On Windows, Python's `zoneinfo` stdlib has no IANA data unless the
+    `tzdata` package is bundled. We try ZoneInfo first (best accuracy on
+    future tz changes), then fall back to a fixed +05:30 offset — which is
+    correct forever since IST never observes DST.
+    """
     from datetime import datetime, timezone, timedelta
     try:
         from zoneinfo import ZoneInfo  # Python 3.9+
         now = datetime.now(ZoneInfo("Asia/Kolkata"))
-    except ImportError:
-        # Fallback: fixed +05:30 offset. IST has no DST so this is always correct.
+    except Exception:
+        # Catches both ImportError (no zoneinfo) AND ZoneInfoNotFoundError
+        # (zoneinfo loaded but no IANA database — typical Windows case).
         now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     return now.strftime("%Y-%m-%d_%H-%M-%S")
 

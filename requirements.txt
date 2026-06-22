@@ -1,2 +1,6 @@
 python-docx>=1.1.0
 openpyxl>=3.1.0
+# IANA timezone data — required on Windows where Python's zoneinfo has no
+# system-level tz database. macOS / Linux pull from /usr/share/zoneinfo and
+# don't strictly need this, but installing it does no harm.
+tzdata>=2024.1; platform_system == "Windows"

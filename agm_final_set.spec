@@ -25,6 +25,11 @@ a = Analysis(
         'openpyxl',
         'openpyxl.workbook',
         'openpyxl.styles',
+        # tzdata ships the IANA timezone database (Asia/Kolkata etc.) used by
+        # zoneinfo. macOS/Linux read /usr/share/zoneinfo but Windows has no
+        # system database — without bundling tzdata the binary crashes on
+        # ZoneInfoNotFoundError. (See app_main._ist_timestamp.)
+        'tzdata',
     ],
     hookspath=[],
     runtime_hooks=[],
