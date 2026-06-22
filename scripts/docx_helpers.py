@@ -77,7 +77,7 @@ def add_para(doc, text="", bold=False, align=None, size=None, after=None, italic
 
 def add_justified(doc, text):
     p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_after = Pt(6)
     add_run(p, text)
     return p
@@ -366,12 +366,17 @@ def add_bordered_table(doc, headers, rows, header_bold=True, col_widths_inches=N
         add_run(p, str(h), bold=header_bold)
         _shade_cell(cell, "DCE6F2")
 
-    # Body
+    # Body — JUSTIFY alignment for prose cells; short cells (S.No, dates,
+    # numbers) are unaffected because there's nothing to stretch on a single line.
     for r_idx, row in enumerate(rows, start=1):
         for c_idx, val in enumerate(row):
             cell = tbl.rows[r_idx].cells[c_idx]
-            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            # Vertical TOP so short cells align with the start of long ones
+            # (rows with prose of uneven length look correct when short cells
+            # sit at the top, not floating in the middle).
+            cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
             p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
             add_run(p, str(val) if val is not None else "")
 
     if col_widths_inches:
@@ -406,15 +411,17 @@ def add_aoc2_block_table(doc, block_label, lettered_rows,
 
     for r_idx, (letter, desc, value) in enumerate(lettered_rows, start=1):
         c1, c2, c3 = tbl.rows[r_idx].cells
-        c1.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        c2.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        c3.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        c1.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        c2.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        c3.vertical_alignment = WD_ALIGN_VERTICAL.TOP
         p = c1.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         add_run(p, str(letter))
         p = c2.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         add_run(p, str(desc))
         p = c3.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         add_run(p, str(value) if value is not None else "")
 
     for i, w in enumerate(col_widths_inches):
@@ -460,11 +467,12 @@ def add_keyvalue_table(doc, rows, label_width_inches=2.0, value_width_inches=4.5
         vc = tbl.rows[r_idx].cells[1]
         lc.width = Inches(label_width_inches)
         vc.width = Inches(value_width_inches)
-        lc.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        vc.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        lc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        vc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
         p = lc.paragraphs[0]
         add_run(p, str(label), bold=label_bold)
         p = vc.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         add_run(p, str(value) if value is not None else "")
     _apply_table_pagination(tbl)
     return tbl
@@ -504,7 +512,7 @@ def add_section_heading(doc, text, size=11):
 def add_numbered_item(doc, number, text_bold, text_rest=""):
     """Like '1. **Title:** rest of text' as one paragraph."""
     p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_after = Pt(6)
     add_run(p, f"{number}. ", bold=True)
     add_run(p, text_bold, bold=True)
