@@ -276,7 +276,7 @@ tab_rows = [
     ("REQ", "Directors",           "List of ALL directors as on 31st March. One row per director. DIN, name, address, appointment date. Leave 'Date of Cessation' blank if still a director."),
     ("REQ", "Shareholders",        "List of ALL shareholders as on 31st March. One row each — Type, Category, Name, Folio, PAN, No. of Shares, Nominal Value, Total Amount."),
     ("REQ", "BoardMeetings",       "Dates of board meetings during the FY (one row each). Attendance columns are now blank — the printable Attendance Sheet is signed by hand. Mark NA only if a director was not yet on the board on that date."),
-    ("REQ", "Financials",          "Total Revenue, Expenses, current/deferred/earlier tax, and amounts for previous year (leave the previous column blank in the Company's first financial year). Profit/Loss rows auto-calculate. Also: amount transferred to Reserves (or 'Nil') and Dividend amount (or 'Nil')."),
+    ("REQ", "Financials",          "Total Revenue, Expenses, current/deferred/earlier tax, and amounts for previous year. Profit/Loss rows auto-calculate. Also: amount transferred to Reserves (or 'Nil') and Dividend amount (or 'Nil')."),
     ("REQ", "Toggles",             "YES/NO switches that turn each conditional clause on or off. Most companies will use the defaults. See the cheat sheet below."),
     ("OPT", "RelatedParty",        "Fill only if Toggles!RPT_Required = YES. Add ONE ROW per related-party transaction. Each row produces its own Notice item, Explanatory Statement, AOC-2 block and Resolution."),
     ("REQ", "Auditor",             "Auditor firm name, FRN, address, tenure-end FY (e.g. 2030 for a 5-year term ending FY 2029-30). Used by auditor reappointment + Director's Report 28(5) + Intimation Letter."),
@@ -495,7 +495,7 @@ agm = [
     ("AGM Venue *", "", "Usually same as registered office"),
     ("Financial Year End Date *", "", "e.g., '31st March 2025'"),
     ("Financial Year Label *", "", "e.g., '2024-25' for FY 2024-2025"),
-    ("Previous FY End Date", "", "Format: DD/MM/YYYY. Leave blank ONLY if this is the Company's FIRST financial year — the previous-year column is then dropped from the Financial Summary table."),
+    ("Previous FY End Date *", "", "Format: DD/MM/YYYY"),
     ("Current FY End Date *", "", "Format: DD/MM/YYYY"),
     ("Notice Dispatch Date *", "", "Format: DD/MM/YYYY"),
     ("Notice Dispatch Place *", "", ""),
@@ -798,8 +798,7 @@ style_header_bar(ws["A1"])
 ws.row_dimensions[1].height = 30
 
 ws.merge_cells("A2:E2")
-ws["A2"] = ("Enter figures in the unit selected on Toggles!FinancialUnit. Profit/Loss rows auto-calculate. "
-            "First financial year? Leave the 'Year Ended (Previous)' column blank AND leave Company!Previous FY End Date blank.")
+ws["A2"] = "Enter figures in the unit selected on Toggles!FinancialUnit. Profit/Loss rows auto-calculate."
 ws["A2"].font = F_NOTE
 ws["A2"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
 

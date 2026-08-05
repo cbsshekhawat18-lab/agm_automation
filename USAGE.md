@@ -162,9 +162,6 @@ This is the longest section. **§N below corresponds to the numbered heading in 
 - **Closing**: For and on behalf of BoD + two-signer block.
 
 ### 3. FORM AOC-2
-- **Omitted entirely** unless at least one `RelatedParty` row carries a value in
-  `Salient Terms` (col H) or `Max Aggregate Value` (col I). The page exists if and
-  only if DR §28(6) says "Annexure-A" — the two can never disagree.
 - Section 1 (not at arm's length): Always 0, single empty Block-1 table for show.
 - Section 2 (at arm's length): One Block-N table per `RelatedParty` row.
 - Two-signer block.
@@ -231,7 +228,7 @@ The columns below mean:
 
 | Toggle | Default (NO) | When YES | Where in doc |
 |---|---|---|---|
-| `RPT_Required` | No RPT items in Notice, **no AOC-2 page at all**, no RPT Resolution page, DR §28(6) says "not entered into" | One Notice item per `RelatedParty` row, one Explanatory Statement block per row, AOC-2 §2 shows one Block per row, DR §28(6) references Annexure-A, one Resolution page per row | Notice, Explanatory Statement, AOC-2, DR §28(6), Resolution |
+| `RPT_Required` | No RPT items in Notice, AOC-2 §2 count = 0 (no block tables), no RPT Resolution page, DR §28(6) says "not entered into" | One Notice item per `RelatedParty` row, one Explanatory Statement block per row, AOC-2 §2 shows one Block per row, DR §28(6) references Annexure-A, one Resolution page per row | Notice, Explanatory Statement, AOC-2, DR §28(6), Resolution |
 
 ### Section-specific applicability (DR)
 
@@ -273,7 +270,6 @@ These don't need a toggle — the loader sets them YES automatically when the da
 |---|---|
 | `RegulariseAdditionalDirector` auto-set YES | Any `Directors!Regularise?=YES` |
 | `RPT_Required` auto-set YES | Any row in `RelatedParty` tab |
-| First financial year (no previous-year column) | `Company!Previous FY End Date` left blank — DR §1 drops the previous-year column and says so in the lead sentence |
 | `AuditorRemarks` auto-set YES | Any row in `AuditorRemarks` tab |
 | `MaterialChangesPostFY` auto-set YES | Any row in `MaterialChanges` tab |
 | `HeldEGM` auto-set YES | Any row in `EGMMeetings` tab |
@@ -303,10 +299,6 @@ These don't need a toggle — the loader sets them YES automatically when the da
 - `Auditor` tab is required if `AuditorReappointment=YES` or `AuditorReportInDirReport=YES`.
 - `RelatedParty` rows required if `RPT_Required=YES`.
 - Either `Directors!Regularise?=YES` or `DirChanges` rows required if `RegulariseAdditionalDirector=YES`.
-- `Company!Previous FY End Date` is **optional** — blank means this is the Company's
-  first financial year. It becomes an error only if you left it blank *and* typed
-  figures into the `Financials` previous-year column, since those figures would
-  otherwise be dropped silently.
 
 ### What's NOT validated (will silently propagate)
 - Date sanity (appointment > cessation, AGM before FY end, etc.) — code accepts whatever the sheet says.
