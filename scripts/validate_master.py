@@ -31,6 +31,10 @@ def _collect_formula_cells(wb):
 # Labels that should never be flagged as missing:
 #   * loader auto-derives them if blank (AGM Day, AGM Date in Words, Share Capital descriptions)
 #   * or they're explicitly optional per user request (Transgender Employees Count)
+#   * or blank carries meaning (Previous FY End Date blank = first financial
+#     year; the generator drops the previous-year column). Older client
+#     workbooks still carry the '*' on that label, so it is listed here rather
+#     than relying on the template alone.
 _AUTO_DERIVED_LABELS = {
     "agm day",
     "agm date in words",
@@ -38,6 +42,7 @@ _AUTO_DERIVED_LABELS = {
     "issued capital description",
     "subscribed and paid-up capital",
     "transgender employees count",
+    "previous fy end date",
 }
 
 
@@ -221,6 +226,7 @@ def find_warnings(path):
     # Read Company-tab dates + employee counts for cross-checks
     company_dates = {}
     company_counts = {}
+    company_raw = {}   # norm label -> (raw cell value, row) — blankness matters
     if "Company" in wb.sheetnames:
         ws = wb["Company"]
         for r in range(1, ws.max_row + 1):
@@ -229,6 +235,7 @@ def find_warnings(path):
                 continue
             norm = str(label).strip().rstrip("*").strip().lower()
             v = ws.cell(row=r, column=3).value
+            company_raw[norm] = (v, r)
             # Match EXACT label first; partial matches drag in 'previous agm date'
             # / 'agm date in words' / 'agm day' / etc.
             if norm == "agm date":
@@ -380,7 +387,70 @@ def find_warnings(path):
                 f"the Companies Act requires a minimum 21-day notice.",
             ))
 
+    # 7. Previous FY End Date blank = first financial year.
+    #    Blank is legitimate (a company filing its 1st AGM has no prior FY), so
+    #    it is NOT a missing-field error. But it contradicts the workbook if
+    #    previous-year figures were actually entered — that IS an error, because
+    #    the generator would drop the previous-year column and silently lose them.
+    prev_raw, prev_row = company_raw.get("previous fy end date", (None, None))
+    if prev_row is not None and _is_blank(prev_raw):
+        filled = _financials_prev_year_filled(wb)
+        if filled:
+            warnings.append((
+                "error", "Company", prev_row, "Previous FY End Date",
+                f"Blank, but the Financials tab has previous-year figures in "
+                f"column D ({', '.join(filled)}). Either fill this date, or clear "
+                f"those figures if this is the Company's first financial year.",
+            ))
+        else:
+            warnings.append((
+                "info", "Company", prev_row, "Previous FY End Date",
+                "Blank — treated as the Company's FIRST financial year. The "
+                "previous-year column is omitted from the Financial Summary "
+                "table and the Director's Report says so. Fill this date if the "
+                "Company has a prior financial year.",
+            ))
+
     return warnings
+
+
+# Financials rows the user types into. PBT / PAT are formula rows, so they are
+# excluded — an uncached formula reads as None and a cached one reads as 0.
+_FINANCIALS_INPUT_LABELS = {
+    "total revenue",
+    "total expenses",
+    "current tax",
+    "deferred tax",
+    "excess/short provision relating to earlier tax",
+}
+
+
+def _financials_prev_year_filled(wb):
+    """Return the labels of Financials rows whose previous-year cell (column D)
+    holds a real non-zero figure. Empty list = nothing to lose by dropping the
+    previous-year column."""
+    if "Financials" not in wb.sheetnames:
+        return []
+    ws = wb["Financials"]
+    found = []
+    for r in range(1, ws.max_row + 1):
+        label = ws.cell(row=r, column=2).value
+        if not label:
+            continue
+        norm = str(label).strip().rstrip("*").strip().lower()
+        if norm not in _FINANCIALS_INPUT_LABELS:
+            continue
+        v = ws.cell(row=r, column=4).value
+        if _is_blank(v):
+            continue
+        # A literal 0 (or a "0" string) is "no figure", not a figure.
+        try:
+            if float(v) == 0.0:
+                continue
+        except (TypeError, ValueError):
+            pass
+        found.append(str(label).strip())
+    return found
 
 
 # Box-drawing constants kept ASCII-safe — Windows cmd.exe can render them.
@@ -400,7 +470,12 @@ def validate_report(path):
     infos = []
     for severity, tab, row, label, message in find_warnings(path):
         item = {"tab": tab, "row": row, "label": label, "message": message}
-        (warnings if severity == "warning" else infos).append(item)
+        if severity == "error":
+            errors.append(item)
+        elif severity == "warning":
+            warnings.append(item)
+        else:
+            infos.append(item)
 
     return {"errors": errors, "warnings": warnings, "infos": infos}
 

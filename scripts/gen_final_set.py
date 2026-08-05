@@ -94,6 +94,31 @@ def _rpts_for_resolution(rpts):
     return [r for r in rpts if _has_value(r.get("max_value"))]
 
 
+def _rpts_with_data(rpts):
+    """RPT rows carrying any real data — a transaction that happened during the
+    FY (col H, Salient Terms) OR a value cap being put to the members (col I,
+    Max Aggregate Value). This is the single condition behind DR §28(6)."""
+    return [r for r in rpts
+            if _has_value(r.get("salient_terms")) or _has_value(r.get("max_value"))]
+
+
+def _rpts_active(data):
+    """The RPT rows this run should act on: empty unless Toggles!RPT_Required
+    is YES. Keeps every RPT-driven section reading the gate the same way."""
+    return data.get("rpts", []) if yes(data["toggles"], "RPT_Required") else []
+
+
+def _aoc2_applicable(data):
+    """True when Form AOC-2 must be annexed to the Director's Report.
+
+    Mirrors DR §28(6) exactly, so the annexure exists if and only if the report
+    says it does. RPT_Required = NO — or a blank RelatedParty tab — means the
+    report states the Company entered into no related-party contracts, and a
+    blank AOC-2 form must NOT be appended behind it.
+    """
+    return bool(_rpts_with_data(_rpts_active(data)))
+
+
 def _ms_prefix(name):
     """M/s prefix removed globally per user preference. Always returns ''."""
     return ""
@@ -238,8 +263,7 @@ def section_notice(doc, data):
     # Notice / Explanatory Statement only show RPT rows that need a §188
     # approval Resolution — i.e. rows where Max Aggregate Value (col I) is
     # filled. Rows with only Salient Terms (col H) appear in AOC-2 only.
-    rpts_all = data.get("rpts", []) if yes(toggles, "RPT_Required") else []
-    rpts = _rpts_for_resolution(rpts_all)
+    rpts = _rpts_for_resolution(_rpts_active(data))
 
     add_centered_heading(doc, "NOTICE", size=13, underline=True)
 
@@ -467,8 +491,8 @@ def section_directors_report(doc, data):
     regs = data.get("regularizations", []) if yes(toggles, "RegulariseAdditionalDirector") else []
     # Full RPT list \u2014 DR \u00a728(6) decides whether the "AOC-2 annexed" branch
     # fires based on per-row col H / col I presence, not the global toggle.
-    rpts = data.get("rpts", []) if yes(toggles, "RPT_Required") else []
-    rpts_with_data = [r for r in rpts if _has_value(r.get("salient_terms")) or _has_value(r.get("max_value"))]
+    rpts = _rpts_active(data)
+    rpts_with_data = _rpts_with_data(rpts)
 
     add_centered_heading(doc, "DIRECTOR\u2019S REPORT", size=13, underline=True)
 
@@ -482,8 +506,16 @@ def section_directors_report(doc, data):
     _justify(doc, f"Your directors have pleasure in presenting their {agm['number']} Annual Report on the business and operations of the Company and the accounts for the Financial Year ended {agm['fy_end_date']}.")
 
     # 1. Financial summary
+    # A blank 'Previous FY End Date' on the Company tab means this is the
+    # company's FIRST financial year \u2014 there is no prior period to compare
+    # against, so the previous-year column is dropped instead of printing a
+    # headerless column of dashes.
+    has_prev_fy = _has_value(agm.get("prev_fy_end"))
     _heading_numbered(doc, 1, "Financial summary or highlights/Performance of the Company: (Standalone)")
-    _justify(doc, f"The Company\u2019s Financial performance for the year ended on {agm['fy_end_date']} along with previous year\u2019s figures is given hereunder:")
+    if has_prev_fy:
+        _justify(doc, f"The Company\u2019s Financial performance for the year ended on {agm['fy_end_date']} along with previous year\u2019s figures is given hereunder:")
+    else:
+        _justify(doc, f"The Company\u2019s Financial performance for the year ended on {agm['fy_end_date']} is given hereunder. This being the first financial year of the Company, there are no previous year\u2019s figures to report:")
 
     unit = toggles.get("FinancialUnit", "Thousand")
     p = doc.add_paragraph()
@@ -500,9 +532,14 @@ def section_directors_report(doc, data):
         ["Excess/short provision relating to earlier tax", fmt_num(fin["earlier_tax"]["current"], signed=True), fmt_num(fin["earlier_tax"]["previous"], signed=True)],
         ["Profit/Loss after Tax", fmt_num(fin["pat"]["current"], signed=True), fmt_num(fin["pat"]["previous"], signed=True)],
     ]
-    add_bordered_table(doc,
-        ["Particulars", f"YEAR ENDED {agm['curr_fy_end']}", f"YEAR ENDED {agm['prev_fy_end']}"],
-        fin_rows, col_widths_inches=[3.2, 1.8, 1.8])
+    if has_prev_fy:
+        fin_headers = ["Particulars", f"YEAR ENDED {agm['curr_fy_end']}", f"YEAR ENDED {agm['prev_fy_end']}"]
+        fin_widths = [3.2, 1.8, 1.8]
+    else:
+        fin_headers = ["Particulars", f"YEAR ENDED {agm['curr_fy_end']}"]
+        fin_rows = [r[:2] for r in fin_rows]
+        fin_widths = [4.4, 2.4]  # same 6.8" total as the three-column layout
+    add_bordered_table(doc, fin_headers, fin_rows, col_widths_inches=fin_widths)
 
     # 2. Web Address
     _heading_numbered(doc, 2, "Web Address of Annual Return, if any:")
@@ -1049,8 +1086,7 @@ def section_aoc2(doc, data):
     # AOC-2 only lists RPT rows that have Salient Terms (col H) — meaning a
     # real transaction occurred during the FY. Rows where only col I (Max
     # Aggregate Value) is filled go to the Resolution, not here.
-    rpts_all = data.get("rpts", []) if yes(data["toggles"], "RPT_Required") else []
-    rpts = _rpts_for_aoc2(rpts_all)
+    rpts = _rpts_for_aoc2(_rpts_active(data))
 
     # ---- Section 1: Not at arm's length ----
     add_para(doc, "")
@@ -1363,11 +1399,9 @@ def section_resolution_director(doc, data):
 # SECTION 9: RESOLUTION - RPT
 # =====================================================================
 def section_resolution_rpt(doc, data):
-    if not yes(data["toggles"], "RPT_Required"):
-        return
     # Only RPT rows with Max Aggregate Value (col I) need a §188 approval
     # resolution. Rows with only Salient Terms (col H) appear in AOC-2 only.
-    rpts = _rpts_for_resolution(data.get("rpts", []))
+    rpts = _rpts_for_resolution(_rpts_active(data))
     if not rpts:
         return
     agm = data["agm"]
@@ -1750,9 +1784,13 @@ def build_final_set(data, out_path):
     _new_page_with_letterhead(doc, data)
     section_directors_report(doc, data)
 
-    # 3. AOC-2 (Annexure A)
-    _new_page_with_letterhead(doc, data)
-    section_aoc2(doc, data)
+    # 3. AOC-2 (Annexure A) — only when DR §28(6) actually annexes it.
+    # With RPT_Required = NO (or a blank RelatedParty tab) the report states
+    # the Company entered into no related-party contracts, so appending an
+    # empty AOC-2 form behind it would contradict the report.
+    if _aoc2_applicable(data):
+        _new_page_with_letterhead(doc, data)
+        section_aoc2(doc, data)
 
     # 4. Equity List of Shareholders (LANDSCAPE)
     _begin_landscape_page(doc, data)
@@ -1778,7 +1816,7 @@ def build_final_set(data, out_path):
         _begin_portrait_page(doc, data)
 
     # 9. Resolution - RPT
-    if yes(data["toggles"], "RPT_Required") and _rpts_for_resolution(data.get("rpts", [])):
+    if _rpts_for_resolution(_rpts_active(data)):
         _new_page_with_letterhead(doc, data)
         section_resolution_rpt(doc, data)
 

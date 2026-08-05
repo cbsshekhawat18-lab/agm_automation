@@ -1,0 +1,4 @@
+# Development / test dependencies. NOT bundled into the released binary —
+# requirements.txt alone drives the PyInstaller build.
+-r requirements.txt
+pytest>=8.0
