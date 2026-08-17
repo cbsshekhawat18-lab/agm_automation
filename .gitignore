@@ -14,9 +14,9 @@ env/
 ~$*.xlsx
 ~$*.docx
 
-# Generated output (regenerable from master input)
-# Comment out the line below if you want to commit a sample output
-# output/Final_Set.docx
+# Generated output — regenerable from the master input, and every file in here
+# is a real client document. Never publish it.
+output/
 
 # IDE
 .idea/
@@ -29,12 +29,12 @@ dist/
 *.spec.bak
 
 # Real client master files — never publish these.
-# The DEMO file under sample/ ships with releases; everything else is private.
-master/Master_Input.xlsx
-master/Master_Input*.xlsx
-master/*.bak.xlsx
-master/*.bak
+# The WHOLE folder is ignored, not a list of name patterns: a workbook saved as
+# "Master_<ClientName>_2025.xlsx" slipped past the old Master_Input* patterns and
+# got committed once already. The templates that DO ship live under sample/.
+master/
 !sample/Master_Input_DEMO.xlsx
+!sample/Master_Input_EMPTY.xlsx
 
 # --- added for GitLab push ---
 node_modules/
