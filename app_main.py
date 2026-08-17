@@ -118,6 +118,19 @@ def _output_path(app_dir: str) -> str:
     return os.path.join(out_dir, f"Final_Set_{_next_serial(out_dir)}.docx")
 
 
+def _shareholders_xlsx_path(docx_path: str) -> str:
+    """Companion workbook path for a given Final_Set docx:
+        output/Final_Set_2026-09-30_15-04-12_IST.docx
+    ->  output/List_of_Shareholders_2026-09-30_15-04-12_IST.xlsx
+    so both files from the same run carry the same stamp.
+    """
+    base = os.path.basename(docx_path)
+    stem = os.path.splitext(base)[0]
+    suffix = stem[len("Final_Set"):] if stem.startswith("Final_Set") else f"_{stem}"
+    return os.path.join(os.path.dirname(docx_path),
+                        f"List_of_Shareholders{suffix}.xlsx")
+
+
 def _open_path(path: str) -> None:
     """Open `path` in the OS default viewer; quietly skip on failure."""
     try:
@@ -218,7 +231,7 @@ def main() -> int:
 
     try:
         from loader import load_master
-        from gen_final_set import build_final_set
+        from gen_final_set import build_final_set, build_shareholders_excel
         from validate_master import validate
     except ImportError as e:
         print(f"ERROR: Could not load generator modules: {e}")
@@ -252,6 +265,15 @@ def main() -> int:
         print(f"ERROR while generating Final_Set.docx: {e}")
         _pause()
         return 1
+
+    # Companion workbook: the shareholder list in MGT-7A layout, named to match
+    # the .docx so both files from one run sort together. A failure here must
+    # not lose the Final Set that already generated successfully.
+    try:
+        build_shareholders_excel(data, _shareholders_xlsx_path(out_path))
+    except Exception as e:
+        print(f"WARNING: Final Set was generated, but the shareholders "
+              f"Excel could not be written: {e}")
 
     # build_final_set() already prints "Saved: ..." — don't repeat.
     print("=" * 60)

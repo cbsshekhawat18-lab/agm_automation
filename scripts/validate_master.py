@@ -46,6 +46,16 @@ _AUTO_DERIVED_LABELS = {
 }
 
 
+# Auditor fields the Director's Report prints on EVERY run (§4 names the
+# sitting auditor whether or not a re-appointment is proposed). Everything else
+# on the Auditor tab feeds re-appointment-only content and stays conditional.
+_AUDITOR_ALWAYS_REQUIRED = {
+    "auditor firm name",
+    "auditor designation",
+    "firm registration number (frn)",
+}
+
+
 def _scan_kv_required(ws, tab_name, key_col=2, val_col=3, formula_cells=None):
     """Walk a key/value tab. Every label ending in '*' must have a non-blank value.
     Cells that contain an Excel formula, OR whose label appears in
@@ -113,10 +123,17 @@ def find_missing(path):
 
     toggles = _read_toggles(wb)
 
-    # Auditor block is only mandatory when we're producing auditor content.
-    auditor_needed = _is_yes(toggles, "AuditorReappointment") or _is_yes(toggles, "AuditorReportInDirReport")
-    if auditor_needed and "Auditor" in wb.sheetnames:
-        missing += _scan_kv_required(wb["Auditor"], "Auditor", formula_cells=formula_cells)
+    # Director's Report §4 always names the sitting Statutory Auditor, so the
+    # firm identity is required on every run. The re-appointment-only fields
+    # (consent letter signatory, tenure range, term) are required only when a
+    # re-appointment is actually being proposed at this AGM.
+    if "Auditor" in wb.sheetnames:
+        auditor_missing = _scan_kv_required(wb["Auditor"], "Auditor", formula_cells=formula_cells)
+        if _is_yes(toggles, "AuditorReappointment") or _is_yes(toggles, "AuditorReportInDirReport"):
+            missing += auditor_missing
+        else:
+            missing += [m for m in auditor_missing
+                        if m[2].strip().lower() in _AUDITOR_ALWAYS_REQUIRED]
 
     if "Directors" in wb.sheetnames:
         if not _has_any_data_row(wb["Directors"], name_col=3):

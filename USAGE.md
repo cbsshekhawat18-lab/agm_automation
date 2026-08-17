@@ -26,12 +26,12 @@ This document explains the **workflow**, the **logic behind every section**, and
 The app sees there's no `Master_Input.xlsx` next to it, copies the demo template, opens it in Excel, and exits. **This is expected.** Fill the template with your client's data and save.
 
 ### 3. Second run
-The app reads `Master_Input.xlsx` from its own folder, generates `output/Final_Set.docx`, and opens the doc automatically.
+The app reads `Master_Input.xlsx` from its own folder, generates `output/Final_Set.docx` **plus `output/List_of_Shareholders_<stamp>.xlsx`** (the shareholder list in MGT-7A layout), and opens the doc automatically.
 
 ### 4. Per-client workflow
 1. Make a copy of the app folder per client (e.g. `AGM_Acme/`, `AGM_Beta/`).
 2. Edit each `Master_Input.xlsx` independently.
-3. Run the app inside that folder. The doc lands in `output/Final_Set.docx` next to the binary.
+3. Run the app inside that folder. Both output files land in `output/` next to the binary.
 
 ---
 
@@ -66,7 +66,7 @@ Master_Input.xlsx          loader.py            gen_final_set.py
 | `BoardMeetings` | ✅ | One row per board meeting in the FY |
 | `Financials` | ✅ | Revenue, expenses, taxes, PAT (current + previous year) |
 | `Toggles` | ✅ | ~28 Yes/No applicability flags + one free-text (`FinancialUnit`) |
-| `Auditor` | Conditional | Required only if `AuditorReappointment=YES` or `AuditorReportInDirReport=YES` |
+| `Auditor` | ✅ | Firm name / designation / FRN needed on every run (Board Report §4 names the sitting auditor). Partner, signatory status, tenure and term are needed only when re-appointing |
 | `RelatedParty` | Conditional | One row per RPT. Auto-flips `RPT_Required` |
 | `AuditorRemarks` | Conditional | One row per remark. Auto-flips `AuditorRemarks` |
 | `MaterialChanges` | Conditional | Material changes post-FY-end. Auto-flips `MaterialChangesPostFY` |
@@ -162,6 +162,9 @@ This is the longest section. **§N below corresponds to the numbered heading in 
 - **Closing**: For and on behalf of BoD + two-signer block.
 
 ### 3. FORM AOC-2
+- **Omitted entirely** unless at least one `RelatedParty` row has a value in
+  `Salient Terms` (col H) or `Max Aggregate Value` (col I). The page exists if and
+  only if DR §28(6) says "Annexure-A" — the two can never disagree.
 - Section 1 (not at arm's length): Always 0, single empty Block-1 table for show.
 - Section 2 (at arm's length): One Block-N table per `RelatedParty` row.
 - Two-signer block.
@@ -172,8 +175,12 @@ Table from `Shareholders` tab. Totals row at bottom.
 ### 5. ATTENDANCE SHEET OF MEMBERS in AGM
 Empty signature columns; rows from `Shareholders` tab.
 
-### 6. LIST OF DIRECTORS as on FY end
-**Filtered**: only directors with `Appointment Date ≤ Current FY End Date`. Directors appointed after FY end appear in §21 trailing sentence instead.
+### 6. LIST OF DIRECTORS
+**Not filtered and not dated.** Every director on the `Directors` tab is listed;
+the `Date of Cessation` column shows who has left. There is deliberately no
+"as on 31st March" cut-off — a director appointed after FY end but before the AGM
+is the very person being regularised at that AGM, so excluding them contradicted
+the regularisation resolution.
 
 ### 7. DIRECTOR'S ATTENDANCE SHEET (landscape)
 Grid: directors × board meeting dates. Attendance cells show whatever was typed in `BoardMeetings` (e.g. `P`, `NA`, blank).
@@ -195,6 +202,14 @@ On **auditor's letterhead** (placeholder). Only if `AuditorReappointment=YES`.
 
 ### 13. DETAILS OF DESIGNATED PERSON (RoC letter)
 Only if `FirstDesignatedPersonDeclaration=YES`. Address from `Company!RoC Address`.
+
+### Companion file: List_of_Shareholders_<stamp>.xlsx
+
+Written alongside the .docx on every run, sharing the same timestamp so both
+files from one run sort together. It reproduces the MCA **"Details of Shareholder
+or Debenture holder"** sheet that accompanies form **MGT-7A** — same 16 columns in
+the same order — so the rows can be pasted straight into the MCA workbook. Built
+from the same data as the Word shareholder table, so the two cannot drift apart.
 
 ---
 
@@ -228,7 +243,7 @@ The columns below mean:
 
 | Toggle | Default (NO) | When YES | Where in doc |
 |---|---|---|---|
-| `RPT_Required` | No RPT items in Notice, AOC-2 §2 count = 0 (no block tables), no RPT Resolution page, DR §28(6) says "not entered into" | One Notice item per `RelatedParty` row, one Explanatory Statement block per row, AOC-2 §2 shows one Block per row, DR §28(6) references Annexure-A, one Resolution page per row | Notice, Explanatory Statement, AOC-2, DR §28(6), Resolution |
+| `RPT_Required` | No RPT items in Notice, **no AOC-2 page at all**, no RPT Resolution page, DR §28(6) says "not entered into" | One Notice item per `RelatedParty` row, one Explanatory Statement block per row, AOC-2 §2 shows one Block per row, DR §28(6) references Annexure-A, one Resolution page per row | Notice, Explanatory Statement, AOC-2, DR §28(6), Resolution |
 
 ### Section-specific applicability (DR)
 
@@ -270,6 +285,9 @@ These don't need a toggle — the loader sets them YES automatically when the da
 |---|---|
 | `RegulariseAdditionalDirector` auto-set YES | Any `Directors!Regularise?=YES` |
 | `RPT_Required` auto-set YES | Any row in `RelatedParty` tab |
+| First financial year (previous-year column dropped) | `Company!Previous FY End Date` left blank — DR §1 drops the column and says so in the lead sentence |
+| Auditor tenure F.Y. range | Typed `Tenure of Appointment — From/To F.Y.` win; blank falls back to deriving the range from `Tenure End FY` − `Term Length` |
+| Consent Letter signatory line | `Auditor Signatory Status` (Partner / Proprietor); blank prints the old `PARTNER/PROPRIETOR` |
 | `AuditorRemarks` auto-set YES | Any row in `AuditorRemarks` tab |
 | `MaterialChangesPostFY` auto-set YES | Any row in `MaterialChanges` tab |
 | `HeldEGM` auto-set YES | Any row in `EGMMeetings` tab |
@@ -296,9 +314,15 @@ These don't need a toggle — the loader sets them YES automatically when the da
 - At least one row in `Directors`, `Shareholders`, `BoardMeetings`.
 
 ### Conditionally required
-- `Auditor` tab is required if `AuditorReappointment=YES` or `AuditorReportInDirReport=YES`.
+- `Auditor Firm Name`, `Auditor Designation` and `FRN` are required on **every** run —
+  Director's Report §4 always names the sitting Statutory Auditor. The remaining
+  `Auditor` fields (partner, signatory status, tenure, term) are required only when
+  `AuditorReappointment=YES` or `AuditorReportInDirReport=YES`.
 - `RelatedParty` rows required if `RPT_Required=YES`.
 - Either `Directors!Regularise?=YES` or `DirChanges` rows required if `RegulariseAdditionalDirector=YES`.
+- `Company!Previous FY End Date` is **optional** — blank means the Company's first
+  financial year. It errors only if left blank *while* the `Financials` previous-year
+  column has figures, which would otherwise be dropped silently.
 
 ### What's NOT validated (will silently propagate)
 - Date sanity (appointment > cessation, AGM before FY end, etc.) — code accepts whatever the sheet says.

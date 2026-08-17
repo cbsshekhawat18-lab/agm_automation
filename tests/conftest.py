@@ -170,8 +170,29 @@ def all_text(docx_path):
 
 
 def find_table(docx_path, first_header):
-    """Return the first table whose top-left cell equals `first_header`."""
+    """Return the first table whose top-left cell equals `first_header`.
+
+    Several tables share a leading "S. No." cell — use find_table_by_headers
+    when you need a specific one.
+    """
     for tbl in Document(docx_path).tables:
         if tbl.rows and tbl.rows[0].cells[0].text.strip() == first_header:
             return tbl
     return None
+
+
+def find_table_by_headers(docx_path, headers):
+    """Return the first table whose header row matches `headers` exactly."""
+    want = [h.strip() for h in headers]
+    for tbl in Document(docx_path).tables:
+        if tbl.rows and [c.text.strip() for c in tbl.rows[0].cells] == want:
+            return tbl
+    return None
+
+
+def body_alignments(tbl):
+    """Paragraph alignments of every body (non-header) cell in a table."""
+    return [p.alignment
+            for row in tbl.rows[1:]
+            for cell in row.cells
+            for p in cell.paragraphs]

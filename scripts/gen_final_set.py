@@ -51,6 +51,9 @@ def _justify(doc, text):
 
 def _heading_numbered(doc, num, text):
     p = doc.add_paragraph()
+    # Justified so a heading that wraps to a second line (e.g. §13, §23) fills
+    # the full column width instead of leaving a ragged right edge.
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_before = Pt(10)
     p.paragraph_format.space_after = Pt(6)
     p.paragraph_format.keep_with_next = True
@@ -61,6 +64,7 @@ def _heading_numbered(doc, num, text):
 
 def _heading_lettered(doc, letter, text):
     p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_before = Pt(8)
     p.paragraph_format.space_after = Pt(4)
     p.paragraph_format.keep_with_next = True
@@ -207,6 +211,61 @@ def _fy_end_year(date_str):
     return parts[-1] if len(parts) == 3 else str(date_str)
 
 
+def _auditor_term_range(aud, agm):
+    """(from_fy, to_fy) display strings for the auditor's appointment term.
+
+    The typed 'Tenure of Appointment — From/To F.Y.' fields win. Workbooks
+    without those columns fall back to deriving the range backwards from
+    Tenure End FY and Term Length, exactly as the doc did before, so old
+    client files render unchanged.
+    """
+    frm = str(aud.get("tenure_from_fy", "") or "").strip()
+    to = str(aud.get("tenure_to_fy", "") or "").strip()
+    if frm and to:
+        return frm, to
+    try:
+        years = re.findall(r"\d{4}", str(aud.get("tenure_end_fy", "")))
+        if not years:
+            raise ValueError("no year in tenure_end_fy")
+        end_year = int(years[-1])
+        try:
+            term = int(str(aud.get("term_years", "5")).strip() or "5")
+        except (ValueError, TypeError):
+            term = 5
+        first = end_year - term
+        return (frm or f"{first}-{str(first + 1)[-2:]}",
+                to or f"{end_year - 1}-{end_year}")
+    except (ValueError, TypeError):
+        return frm or "(Start FY)", to or "(End FY)"
+
+
+def _auditor_tenure_to(aud, agm):
+    """The F.Y. the auditor's term runs to — used by the 'shall hold office up
+    to the conclusion of Annual General Meeting held in F.Y. __' sentence."""
+    to = str(aud.get("tenure_to_fy", "") or "").strip()
+    return to or _fy_end_year(agm.get("curr_fy_end", ""))
+
+
+def _auditor_term_phrase(aud, agm):
+    """'05 Financial Years i.e. 2026-27 to 2030-31' for the re-appointment
+    sentence."""
+    try:
+        term = int(str(aud.get("term_years", "5")).strip() or "5")
+    except (ValueError, TypeError):
+        term = 5
+    frm = str(aud.get("tenure_from_fy", "") or "").strip()
+    to = str(aud.get("tenure_to_fy", "") or "").strip()
+    if frm and to:
+        return f"{term:02d} Financial Years i.e. {frm} to {to}"
+    try:
+        start_year = int(_fy_end_year(agm.get("curr_fy_end", "")))
+        return (f"{term:02d} Financial Years i.e. "
+                f"{start_year}-{start_year + 1} to "
+                f"{start_year + term - 1}-{start_year + term}")
+    except (ValueError, TypeError):
+        return f"{term:02d} Financial Years"
+
+
 def _new_page_with_letterhead(doc, data, first=False):
     """Insert a page-break (unless first) and re-print the company letterhead."""
     if not first:
@@ -325,10 +384,11 @@ def section_notice(doc, data):
         sno += 1
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        # Special-business item headings are bold in full.
         add_run(p, f"{sno}. ", bold=True)
-        add_run(p, "To regularize the appointment of ")
+        add_run(p, "To regularize the appointment of ", bold=True)
         add_run(p, f"{dc['name']} (DIN: {dc['din']}), ", bold=True)
-        add_run(p, "as the Director of the Company.")
+        add_run(p, "as the Director of the Company.", bold=True)
 
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -351,7 +411,7 @@ def section_notice(doc, data):
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         add_run(p, f"{sno}. ", bold=True)
-        add_run(p, "To approve the related party transactions under section 188 of the Companies Act, 2013 with ")
+        add_run(p, "To approve the related party transactions under section 188 of the Companies Act, 2013 with ", bold=True)
         add_run(p, f"{_rpt_titled(rpt)}.", bold=True)
 
         p = doc.add_paragraph()
@@ -522,15 +582,22 @@ def section_directors_report(doc, data):
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     add_run(p, f"(In {unit})", italic=True)
 
+    # Financial table preserves the minus sign on losses, and prints a nil
+    # figure as 0.00 rather than a dash — it sits in a column of numbers.
+    def _fig(key, col):
+        return fmt_num(fin[key][col], signed=True, zero="0.00")
+
     fin_rows = [
-        # Financial table preserves the minus sign on losses.
-        ["Total Revenue", fmt_num(fin["total_revenue"]["current"], signed=True), fmt_num(fin["total_revenue"]["previous"], signed=True)],
-        ["Total Expenses", fmt_num(fin["total_expenses"]["current"], signed=True), fmt_num(fin["total_expenses"]["previous"], signed=True)],
-        ["Profit/Loss before Tax", fmt_num(fin["pbt"]["current"], signed=True), fmt_num(fin["pbt"]["previous"], signed=True)],
-        ["Current Tax", fmt_num(fin["current_tax"]["current"], signed=True), fmt_num(fin["current_tax"]["previous"], signed=True)],
-        ["Deferred Tax", fmt_num(fin["deferred_tax"]["current"], signed=True), fmt_num(fin["deferred_tax"]["previous"], signed=True)],
-        ["Excess/short provision relating to earlier tax", fmt_num(fin["earlier_tax"]["current"], signed=True), fmt_num(fin["earlier_tax"]["previous"], signed=True)],
-        ["Profit/Loss after Tax", fmt_num(fin["pat"]["current"], signed=True), fmt_num(fin["pat"]["previous"], signed=True)],
+        [label, _fig(key, "current"), _fig(key, "previous")]
+        for label, key in (
+            ("Total Revenue", "total_revenue"),
+            ("Total Expenses", "total_expenses"),
+            ("Profit/Loss before Tax", "pbt"),
+            ("Current Tax", "current_tax"),
+            ("Deferred Tax", "deferred_tax"),
+            ("Excess/short provision relating to earlier tax", "earlier_tax"),
+            ("Profit/Loss after Tax", "pat"),
+        )
     ]
     if has_prev_fy:
         fin_headers = ["Particulars", f"YEAR ENDED {agm['curr_fy_end']}", f"YEAR ENDED {agm['prev_fy_end']}"]
@@ -539,7 +606,8 @@ def section_directors_report(doc, data):
         fin_headers = ["Particulars", f"YEAR ENDED {agm['curr_fy_end']}"]
         fin_rows = [r[:2] for r in fin_rows]
         fin_widths = [4.4, 2.4]  # same 6.8" total as the three-column layout
-    add_bordered_table(doc, fin_headers, fin_rows, col_widths_inches=fin_widths)
+    add_bordered_table(doc, fin_headers, fin_rows, col_widths_inches=fin_widths,
+                       body_align="center")
 
     # 2. Web Address
     _heading_numbered(doc, 2, "Web Address of Annual Return, if any:")
@@ -559,7 +627,7 @@ def section_directors_report(doc, data):
     _justify(doc, "The Number of meetings of the board during the year are as follows: -")
     bm_rows = [[bm["sno"], bm["date"]] for bm in data["board_meetings"]]
     add_bordered_table(doc, ["S. No", "Date of Board Meeting"], bm_rows,
-                       col_widths_inches=[1.2, 2.5])
+                       col_widths_inches=[1.2, 2.5], body_align="center")
 
     # 4. DRS
     _heading_numbered(doc, 4, "Directors\u2019 Responsibility Statement:")
@@ -592,13 +660,13 @@ def section_directors_report(doc, data):
 
     # 8. Auditor's Remarks
     _heading_numbered(doc, 8, "Auditor\u2019s Remarks:")
-    if yes(toggles, "AuditorRemarks"):
+    # One table row per remark actually entered \u2014 no blank filler rows. If the
+    # toggle is YES but the tab is empty there is nothing to tabulate, so fall
+    # through to the "no observations" wording instead of printing an empty grid.
+    ar = data.get("auditor_remarks", []) if yes(toggles, "AuditorRemarks") else []
+    if ar:
         _justify(doc, "The Board has duly examined the Statutory Auditors\u2019 Report to the financial statements, and accordingly have provided the below mentioned comment on every observation, qualifications, or adverse remarks or disclaimer made by the auditor:")
-        ar = data.get("auditor_remarks", [])
-        ar_rows = (
-            [[a["sno"], a["remark"], a["directors_comment"]] for a in ar]
-            if ar else [["", "", ""], ["", "", ""]]
-        )
+        ar_rows = [[a["sno"], a["remark"], a["directors_comment"]] for a in ar]
         add_bordered_table(doc,
             ["S. No.",
              "Auditors\u2019 qualifications, reservations or adverse remarks or disclaimer in the auditors\u2019 report",
@@ -790,7 +858,8 @@ def section_directors_report(doc, data):
     _justify(doc, "The composition of the Board of Directors are as follows:")
     dir_rows = [[d["sno"], d["din"], d["name"], d["appointment"], d["cessation"] or "-"] for d in data["directors"]]
     add_bordered_table(doc, ["S. No.", "DIN", "Name of Director", "Date of appointment", "Date of cessation (if any)"],
-                       dir_rows, col_widths_inches=[0.6, 1.0, 2.4, 1.3, 1.2])
+                       dir_rows, col_widths_inches=[0.6, 1.0, 2.4, 1.3, 1.2],
+                       body_align="center")
 
     # Branch the regularization sentence by appointment date vs FY end.
     from datetime import datetime as _dt
@@ -892,7 +961,8 @@ def section_directors_report(doc, data):
     if int(emp.get("transgender", 0) or 0) > 0:
         emp_rows.append([str(len(emp_rows) + 1) + ".", "Transgender", str(emp["transgender"])])
     add_bordered_table(doc, ["S. No.", "Category of Employees", "Number of Employees"],
-        emp_rows, col_widths_inches=[0.7, 3.0, 2.5])
+                       emp_rows, col_widths_inches=[0.7, 3.0, 2.5],
+                       body_align="center")
 
     # 28. Others
     _heading_numbered(doc, 28, "Others:")
@@ -974,30 +1044,21 @@ def section_directors_report(doc, data):
     _heading_lettered(doc, "4", "Auditors:")
     p = doc.add_paragraph()
     add_run(p, "Statutory Auditor:-", bold=True, underline=True)
-    # Per reference template, the "Pursuant to the provisions of Section 139..."
-    # paragraph appears whenever the auditor block is shown — either because the
-    # existing auditor is being mentioned (AuditorReportInDirReport) OR because
-    # a re-appointment is being proposed at this AGM (AuditorReappointment).
-    if yes(toggles, "AuditorReportInDirReport") or yes(toggles, "AuditorReappointment"):
-        first_term_end_year = _fy_end_year(agm.get("curr_fy_end", ""))
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.space_after = Pt(4)
-        add_run(p, "Pursuant to the provisions of Section 139 of Companies Act, 2013 read with the Companies (Audit and Auditors) Rules, 2014, (including any statutory or re-enactment thereof for the time being in force) ")
-        add_run(p, f"{aud['firm_name']}, {aud['designation']} (Firm Registration No. {aud['frn']})", bold=True)
-        add_run(p, f", the Statutory Auditors of the Company, shall hold office up to the conclusion of Annual General Meeting held in F.Y. {first_term_end_year}.")
+    # The "Pursuant to the provisions of Section 139..." paragraph names the
+    # sitting auditor and the AGM their term runs to. Every company has a
+    # statutory auditor, so this ALWAYS renders — gating it on the toggles left
+    # the whole Auditors section blank whenever no re-appointment was happening
+    # (or the toggle cell was simply left empty).
+    first_term_end_year = _auditor_tenure_to(aud, agm)
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.space_after = Pt(4)
+    add_run(p, "Pursuant to the provisions of Section 139 of Companies Act, 2013 read with the Companies (Audit and Auditors) Rules, 2014, (including any statutory or re-enactment thereof for the time being in force) ")
+    add_run(p, f"{aud['firm_name']}, {aud['designation']} (Firm Registration No. {aud['frn']})", bold=True)
+    add_run(p, f", the Statutory Auditors of the Company, shall hold office up to the conclusion of Annual General Meeting held in F.Y. {first_term_end_year}.")
+    # Only the re-appointment sentence is conditional.
     if yes(toggles, "AuditorReappointment"):
-        try:
-            term = int(str(aud.get("term_years", "5")).strip() or "5")
-        except (ValueError, TypeError):
-            term = 5
-        try:
-            start_year = int(_fy_end_year(agm.get("curr_fy_end", "")))
-            term_phrase = (f"{term:02d} Financial Years i.e. "
-                           f"{start_year}-{start_year + 1} to "
-                           f"{start_year + term - 1}-{start_year + term}")
-        except (ValueError, TypeError):
-            term_phrase = f"{term:02d} Financial Years"
+        term_phrase = _auditor_term_phrase(aud, agm)
         agm_date_long = _format_date_long(agm.get("date", ""))
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -1005,7 +1066,9 @@ def section_directors_report(doc, data):
         add_run(p, f"In the upcoming Annual General Meeting going to be held on {agm['day'].title()}, {agm_date_long}, ")
         add_run(p, f"{aud['firm_name']}, {aud['designation']} (Firm Registration No. {aud['frn']})", bold=True)
         add_run(p, f" will be proposed to be re-appointed as the Statutory Auditors of the Company for the {term_phrase}.")
-        _justify(doc, "The Company has received a certificate from the said Auditors that they are eligible to hold office as the Auditors of the Company and are not disqualified for being so appointed.")
+    # The eligibility-certificate sentence follows the auditor block in both
+    # cases — it is about the sitting auditor, not about a re-appointment.
+    _justify(doc, "The Company has received a certificate from the said Auditors that they are eligible to hold office as the Auditors of the Company and are not disqualified for being so appointed.")
 
     p = doc.add_paragraph()
     add_run(p, "Secretarial Auditor:-", bold=True, underline=True)
@@ -1158,24 +1221,21 @@ def section_aoc2(doc, data):
 # =====================================================================
 # SECTION 4: SHAREHOLDERS LIST (table page)
 # =====================================================================
-def section_shareholders_list(doc, data):
-    """Equity list of shareholders - table embedded in Word."""
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    add_run(p, f"LIST OF SHAREHOLDERS AS ON {data['agm']['fy_end_date'].upper()}", bold=True, size=12, underline=True)
+# Column order of the MCA "Details of Shareholder or Debenture holder" sheet
+# that accompanies form MGT-7A. The Word table and the Excel export are built
+# from this one list so the two can never drift out of step.
+MGT7A_SHAREHOLDER_HEADERS = [
+    "Sr. No.", "Type of shareholder/ debenture holder", "Category of shareholder",
+    "Details of shareholder/ debenture holder", "Name of shareholder/ debenture holder",
+    "Type of security held", "Class of security held", "Folio Number / Reference Number",
+    "Nationality/ Country of incorporation", "Gender", "Type of Identifier",
+    "Identification No.", "Occupation", "Number of security held",
+    "Nominal value per security", "Total amount of securities held (in INR)",
+]
 
-    p = doc.add_paragraph()
-    add_run(p, "TYPE OF SHARES: EQUITY                          AMOUNT PER SHARE (In Rs): 10.00/-", bold=True)
-    add_para(doc, "")
 
-    headers = [
-        "Sr. No.", "Type of shareholder/ debenture holder", "Category of shareholder",
-        "Details of shareholder/ debenture holder", "Name of shareholder/ debenture holder",
-        "Type of security held", "Class of security held", "Folio Number / Reference Number",
-        "Nationality/ Country of incorporation", "Gender", "Type of Identifier",
-        "Identification No.", "Occupation", "Number of security held",
-        "Nominal value per security", "Total amount of securities held (in INR)",
-    ]
+def _shareholder_rows(data):
+    """Return (data_rows, totals_row) in MGT-7A column order."""
     rows = []
     total_shares = 0
     total_amount = 0
@@ -1207,11 +1267,28 @@ def section_shareholders_list(doc, data):
             sh["total"],
         ])
     # Totals row — only the two numeric columns at the end populated; others blank.
-    rows.append(["", "", "", "", "Total", "", "", "", "", "", "", "", "",
-                 total_shares, "", f"{int(total_amount):,}"])
+    totals = ["", "", "", "", "Total", "", "", "", "", "", "", "", "",
+              total_shares, "", f"{int(total_amount):,}"]
+    return rows, totals
+
+
+def section_shareholders_list(doc, data):
+    """Equity list of shareholders - table embedded in Word."""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    add_run(p, f"LIST OF SHAREHOLDERS AS ON {data['agm']['fy_end_date'].upper()}", bold=True, size=12, underline=True)
+
+    p = doc.add_paragraph()
+    add_run(p, "TYPE OF SHARES: EQUITY                          AMOUNT PER SHARE (In Rs): 10.00/-", bold=True)
+    add_para(doc, "")
+
+    headers = MGT7A_SHAREHOLDER_HEADERS
+    rows, totals = _shareholder_rows(data)
+    rows = rows + [totals]
 
     tbl = add_bordered_table(doc, headers, rows,
-        col_widths_inches=[0.35, 0.75, 0.65, 0.65, 1.05, 0.55, 0.45, 0.6, 0.7, 0.45, 0.6, 0.85, 0.6, 0.55, 0.6, 0.75])
+        col_widths_inches=[0.35, 0.75, 0.65, 0.65, 1.05, 0.55, 0.45, 0.6, 0.7, 0.45, 0.6, 0.85, 0.6, 0.55, 0.6, 0.75],
+        body_align="center")
     # Compact font + bold the totals row.
     for r_idx, row in enumerate(tbl.rows):
         is_totals = (r_idx == len(tbl.rows) - 1)
@@ -1242,7 +1319,8 @@ def section_attendance_agm(doc, data):
     add_para(doc, "")
     headers = ["S. No.", "MEMBER\u2019S NAME", "PROXY NAME", "SIGNATURE"]
     rows = [[sh["sno"], sh["name"], "", ""] for sh in data["shareholders"]]
-    add_bordered_table(doc, headers, rows, col_widths_inches=[0.7, 2.3, 2.0, 2.0])
+    add_bordered_table(doc, headers, rows, col_widths_inches=[0.7, 2.3, 2.0, 2.0],
+                       body_align="center")
 
 
 # =====================================================================
@@ -1251,29 +1329,20 @@ def section_attendance_agm(doc, data):
 def section_directors_list(doc, data):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    add_run(p, f"LIST OF DIRECTORS AS ON {data['agm']['fy_end_date'].upper()}",
-            bold=True, size=12, underline=True)
+    add_run(p, "LIST OF DIRECTORS", bold=True, size=12, underline=True)
 
     add_para(doc, "")
-    # Filter: only directors whose appointment date is ≤ FY end. Anyone
-    # appointed AFTER FY end wasn't on the board "as on" that date.
-    from datetime import datetime as _dt
-    def _pdt(s):
-        try: return _dt.strptime(str(s).strip(), "%d/%m/%Y")
-        except (ValueError, TypeError): return None
-    fy_end = _pdt(data["agm"].get("curr_fy_end", ""))
-    eligible = []
-    for d in data["directors"]:
-        appt = _pdt(d.get("appointment", ""))
-        if fy_end and appt and appt > fy_end:
-            continue
-        eligible.append(d)
-
+    # No "as on <FY end>" cut-off. A director appointed after the FY closed but
+    # before the AGM is still on the board when this list is signed — and is
+    # exactly the person being regularised at that AGM, so dropping them from
+    # the list contradicted the regularisation resolution. Every director on
+    # the tab is listed; the Date of Cessation column shows who has left.
     headers = ["S. No.", "DIN", "Name of Director", "Date of Appointment", "Date of Cessation"]
     rows = [[i, d["din"], d["name"], d["appointment"], d["cessation"] or "-"]
-            for i, d in enumerate(eligible, start=1)]
+            for i, d in enumerate(data["directors"], start=1)]
     tbl = add_bordered_table(doc, headers, rows,
-                              col_widths_inches=[0.6, 1.2, 3.0, 1.2, 1.2])
+                              col_widths_inches=[0.6, 1.2, 3.0, 1.2, 1.2],
+                              body_align="center")
     for row in tbl.rows:
         for cell in row.cells:
             for paragraph in cell.paragraphs:
@@ -1320,7 +1389,8 @@ def section_director_attendance(doc, data):
     avail_for_dates = 10.65 - fixed_w  # ≈ 8.35"
     date_col_w = max(0.80, avail_for_dates / n_meet) if n_meet > 0 else 0
     col_widths = [0.30, 1.25, 0.75] + [date_col_w] * n_meet
-    tbl = add_bordered_table(doc, headers, rows, col_widths_inches=col_widths)
+    tbl = add_bordered_table(doc, headers, rows, col_widths_inches=col_widths,
+                             body_align="center")
     # Make the signing cells taller so directors can sign
     for r_idx in range(1, len(rows) + 1):
         tbl.rows[r_idx].height = Inches(0.5)
@@ -1579,20 +1649,9 @@ def section_consent_letter(doc, data):
     company = data["company"]
     agm = data["agm"]
 
-    # Term FY range — derived backward from Tenure End FY (year of last AGM in tenure).
-    # User enters only the end year; start is auto-computed using Term Length.
-    try:
-        years_in_end = re.findall(r"\d{4}", str(aud.get("tenure_end_fy", "")))
-        if not years_in_end:
-            raise ValueError("no year in tenure_end_fy")
-        end_year = int(years_in_end[-1])
-        term = int(str(aud.get("term_years", "5")).strip() or "5")
-        first_fy_start = end_year - term                                       # 2025
-        term_short = f"{first_fy_start}-{str(first_fy_start + 1)[-2:]}"        # "2025-26"
-        term_long_end = f"{end_year - 1}-{end_year}"                           # "2029-2030"
-    except (ValueError, TypeError):
-        term_short = "(Start FY)"
-        term_long_end = "(End FY)"
+    # Term FY range — the typed Tenure From/To F.Y. pair when present, else
+    # derived backward from Tenure End FY and Term Length.
+    term_short, term_long_end = _auditor_term_range(aud, agm)
 
     # Compact — 10pt body, tight spacing so the whole letter fits on one page.
     BODY = 10
@@ -1679,8 +1738,11 @@ def section_consent_letter(doc, data):
     spacer.paragraph_format.space_after = Pt(0)
     _keep(spacer)
 
+    # Signatory status from the Auditor tab (Partner / Proprietor). Older
+    # workbooks without the field keep the previous catch-all wording.
+    status = str(aud.get("signatory_status", "") or "").strip().upper() or "PARTNER/PROPRIETOR"
     p = _keep(doc.add_paragraph()); _tight(p); add_run(p, f"({aud.get('partner_name', '')})", bold=True, size=BODY)
-    p = _keep(doc.add_paragraph()); _tight(p); add_run(p, "PARTNER/PROPRIETOR", bold=True, size=BODY)
+    p = _keep(doc.add_paragraph()); _tight(p); add_run(p, status, bold=True, size=BODY)
     p = doc.add_paragraph(); _tight(p)
     p.paragraph_format.keep_together = True
     add_run(p, f"M. NO. {aud.get('partner_mno', '')}", bold=True, size=BODY)
@@ -1711,12 +1773,16 @@ def section_designated_person_letter(doc, data):
     p = _tight(doc.add_paragraph()); add_run(p, "The Registrar of Companies")
     p = _tight(doc.add_paragraph()); add_run(p, "Ministry of Corporate Affairs,")
 
+    # RoC address carries an explicit "Address:" label so the block reads as a
+    # postal address. A blank RoC Address still prints the label with a rule to
+    # fill in by hand, rather than silently omitting the line.
     roc = (company.get("roc_address") or "").strip()
-    if roc:
-        for line in roc.split("\n"):
-            line = line.strip()
-            if line:
-                p = _tight(doc.add_paragraph()); add_run(p, line)
+    roc_lines = [ln.strip() for ln in roc.split("\n") if ln.strip()] if roc else []
+    p = _tight(doc.add_paragraph())
+    add_run(p, "Address: ", bold=True)
+    add_run(p, roc_lines[0] if roc_lines else "_" * 45)
+    for line in roc_lines[1:]:
+        p = _tight(doc.add_paragraph()); add_run(p, line)
 
     add_para(doc, "")
     p = doc.add_paragraph()
@@ -1737,7 +1803,7 @@ def section_designated_person_letter(doc, data):
     add_bordered_table(doc,
         ["S. No.", "Name of the Designated Person", "Designation", "DIN"],
         [["1", dp.get("name", ""), "Director", dp.get("din", "")]],
-        col_widths_inches=[0.7, 2.8, 1.5, 1.5])
+        col_widths_inches=[0.7, 2.8, 1.5, 1.5], body_align="center")
 
     add_para(doc, "")
     _justify(doc, "You are requested to kindly take the same in your record.")
@@ -1846,8 +1912,88 @@ def build_final_set(data, out_path):
     print(f"Saved: {out_path}")
 
 
+# =====================================================================
+# COMPANION WORKBOOK: shareholder list in MGT-7A format
+# =====================================================================
+def build_shareholders_excel(data, out_path):
+    """Write the shareholder list as an .xlsx laid out like the MCA
+    "Details of Shareholder or Debenture holder" sheet that accompanies form
+    MGT-7A, so the rows can be pasted straight into the MCA workbook.
+
+    Same 16 columns, same order, and the same data as the Word table.
+    """
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Shareholders"
+
+    thin = Side(style="thin", color="000000")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    header_font = Font(name="Times New Roman", size=11, bold=True)
+    body_font = Font(name="Times New Roman", size=11)
+    header_fill = PatternFill("solid", start_color="C5D9F1")
+    centered = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    company = data["company"]["name"]
+    fy_end = data["agm"]["fy_end_date"]
+    n_cols = len(MGT7A_SHAREHOLDER_HEADERS)
+    last_col = get_column_letter(n_cols)
+
+    ws.merge_cells(f"A1:{last_col}1")
+    ws["A1"] = company
+    ws["A1"].font = Font(name="Times New Roman", size=13, bold=True)
+    ws["A1"].alignment = centered
+    ws.row_dimensions[1].height = 24
+
+    ws.merge_cells(f"A2:{last_col}2")
+    ws["A2"] = f"Details of Shareholder or Debenture holder (MGT-7A) as on {fy_end}"
+    ws["A2"].font = Font(name="Times New Roman", size=11, bold=True)
+    ws["A2"].alignment = centered
+    ws.row_dimensions[2].height = 20
+
+    hdr_row = 4
+    for i, h in enumerate(MGT7A_SHAREHOLDER_HEADERS, start=1):
+        c = ws.cell(row=hdr_row, column=i, value=h)
+        c.font = header_font
+        c.fill = header_fill
+        c.alignment = centered
+        c.border = border
+    ws.row_dimensions[hdr_row].height = 46
+
+    rows, totals = _shareholder_rows(data)
+    r = hdr_row
+    for row in rows:
+        r += 1
+        for i, val in enumerate(row, start=1):
+            c = ws.cell(row=r, column=i, value=val)
+            c.font = body_font
+            c.alignment = centered
+            c.border = border
+
+    r += 1
+    for i, val in enumerate(totals, start=1):
+        c = ws.cell(row=r, column=i, value=val)
+        c.font = Font(name="Times New Roman", size=11, bold=True)
+        c.alignment = centered
+        c.border = border
+
+    widths = [7, 20, 18, 20, 28, 14, 13, 18, 18, 10, 14, 18, 14, 14, 15, 18]
+    for i, w in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.freeze_panes = f"A{hdr_row + 1}"
+
+    wb.save(out_path)
+    print(f"Saved: {out_path}")
+    return out_path
+
+
 if __name__ == "__main__":
     HERE = os.path.dirname(os.path.abspath(__file__))
     PROJECT_ROOT = os.path.dirname(HERE)
     data = load_master(os.path.join(PROJECT_ROOT, "master", "Master_Input.xlsx"))
     build_final_set(data, os.path.join(PROJECT_ROOT, "output", "Final_Set.docx"))
+    build_shareholders_excel(
+        data, os.path.join(PROJECT_ROOT, "output", "List_of_Shareholders.xlsx"))

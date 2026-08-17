@@ -101,6 +101,7 @@ DV_GENDER = '"Male,Female,Transgender"'
 DV_SH_TYPE = '"Individual,HUF,Body Corporate,Partnership Firm,LLP,Trust,Other"'
 DV_SH_CATEGORY = '"Promoter,Public,Promoter Group,Other"'
 DV_ATTENDANCE = '"NA"'
+DV_SIGNATORY_STATUS = '"Partner,Proprietor"'
 DV_RPT_NATURE = '"Sale of goods,Purchase of goods,Sale of services,Purchase of services,Sale and purchase of goods or services,Lease/Renting,Loan/Advance,Other"'
 DV_RPT_RELATION = '"Director is partner,Director is proprietor,Common Director,Relative of Director,Subsidiary,Holding Company,Associate Company,Other"'
 DV_CAP_TYPE = '"Equity,Preference,Both"'
@@ -1015,20 +1016,25 @@ style_header_bar(ws["A1"])
 ws.row_dimensions[1].height = 30
 
 aud = [
-    ("Auditor Firm Name *", "", "Used in Notice + Resolution + Intimation + Consent Letter"),
-    ("Auditor Designation *", "Chartered Accountants", "Usually 'Chartered Accountants'"),
-    ("Firm Registration Number (FRN) *", "", ""),
-    ("Auditor Address *", "", "Used in Intimation Letter"),
-    ("Tenure End FY (Year of last AGM in tenure) *", "", "e.g., '2030' for 5-year term ending FY 2029-30"),
-    ("Term Length (years) *", "5", "Usually 5 for fresh appointment"),
-    ("Auditor Partner Name *", "", "Signs the Consent Letter on behalf of the firm"),
-    ("Auditor Partner Membership Number *", "", "ICAI M. No. of the signing partner"),
+    ("Auditor Firm Name *", "", "Used in Notice + Board Report + Resolution + Intimation + Consent Letter", False),
+    ("Auditor Designation *", "Chartered Accountants", "Usually 'Chartered Accountants'", False),
+    ("Firm Registration Number (FRN) *", "", "", False),
+    ("Auditor Address *", "", "Used in Intimation Letter", False),
+    ("Tenure of Appointment — From F.Y. *", "", "e.g., '2026-27'. First F.Y. of the auditor's term. Printed in Board Report §4 and the Consent Letter.", False),
+    ("Tenure of Appointment — To F.Y. *", "", "e.g., '2030-31'. Last F.Y. of the term — also the AGM year in the 'shall hold office up to' sentence.", False),
+    ("Tenure End FY (Year of last AGM in tenure) *", "", "e.g., '2030' for 5-year term ending FY 2029-30", False),
+    ("Term Length (years) *", "5", "Usually 5 for fresh appointment", False),
+    ("Auditor Partner Name *", "", "Signs the Consent Letter on behalf of the firm", False),
+    ("Auditor Partner Membership Number *", "", "ICAI M. No. of the signing partner", False),
+    ("Auditor Signatory Status *", "Partner", "Partner or Proprietor — printed under the signatory's name on the Consent Letter", True),
 ]
 row = 3
-for label, val, note in aud:
+for label, val, note, dropdown in aud:
     ws.cell(row=row, column=2, value=label); style_label(ws.cell(row=row, column=2))
     ws.cell(row=row, column=3, value=val); style_input(ws.cell(row=row, column=3))
     ws.cell(row=row, column=4, value=note); style_note(ws.cell(row=row, column=4))
+    if dropdown:
+        add_dv(ws, DV_SIGNATORY_STATUS, f"C{row}")
     ws.row_dimensions[row].height = 32
     row += 1
 

@@ -538,6 +538,16 @@ def load_master(path):
         "term_years": _clean_text(av("Term Length (years)")) or "5",
         "partner_name": av("Auditor Partner Name"),
         "partner_mno": _clean_text(av("Auditor Partner Membership Number")),
+        # Signatory status printed under the partner's name on the Consent
+        # Letter. Blank falls back to the old "PARTNER/PROPRIETOR" catch-all.
+        "signatory_status": str(av("Auditor Signatory Status") or "").strip(),
+        # Explicit tenure range. When either is blank the range is still
+        # derived backwards from Tenure End FY and Term Length, so older
+        # client workbooks keep working untouched.
+        "tenure_from_fy": str(av("Tenure of Appointment — From F.Y.",
+                                 "Tenure of Appointment - From F.Y.") or "").strip(),
+        "tenure_to_fy": str(av("Tenure of Appointment — To F.Y.",
+                               "Tenure of Appointment - To F.Y.") or "").strip(),
     }
 
     # ---------- Regularizations ----------
@@ -726,13 +736,17 @@ def load_master(path):
     }
 
 
-def fmt_num(n, decimals=2, signed=False):
-    """Format number with commas. Returns '-' if zero/None.
+def fmt_num(n, decimals=2, signed=False, zero="-"):
+    """Format number with commas. Returns `zero` if the value is zero/None.
     Default behavior: losses shown as positive (the surrounding sentence
     conveys 'Loss'). Pass signed=True for tables where the minus sign
-    should be preserved (e.g. Financial Summary table)."""
+    should be preserved (e.g. Financial Summary table).
+
+    `zero` controls what an empty or zero figure prints as. Prose keeps the
+    default '-'; the Financial Summary table passes '0.00' so a nil figure
+    reads as a number in a column of numbers."""
     if n in (None, "", 0, 0.0):
-        return "-"
+        return zero
     try:
         v = float(n)
         if signed:

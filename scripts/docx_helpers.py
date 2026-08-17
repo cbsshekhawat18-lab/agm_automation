@@ -348,11 +348,20 @@ def _set_cell_borders(cell, border_val="single"):
 # ============================================================
 # Tables - bordered table builder for board reports
 # ============================================================
-def add_bordered_table(doc, headers, rows, header_bold=True, col_widths_inches=None):
+def add_bordered_table(doc, headers, rows, header_bold=True, col_widths_inches=None,
+                       body_align="justify"):
     """
     Build a table with all-borders, header row in bold.
     rows = list of lists (one inner list per row).
+
+    body_align:
+      "justify" — prose tables (AOC-2 particulars, auditor remarks, material
+                  changes). Long text fills the cell width evenly.
+      "center"  — list tables (shareholders, directors, board meetings,
+                  attendance, financial figures). Short values sit centred
+                  in the cell, horizontally and vertically.
     """
+    centered = body_align == "center"
     n_cols = len(headers)
     tbl = doc.add_table(rows=1 + len(rows), cols=n_cols)
     tbl.style = "Table Grid"
@@ -373,10 +382,15 @@ def add_bordered_table(doc, headers, rows, header_bold=True, col_widths_inches=N
             cell = tbl.rows[r_idx].cells[c_idx]
             # Vertical TOP so short cells align with the start of long ones
             # (rows with prose of uneven length look correct when short cells
-            # sit at the top, not floating in the middle).
-            cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+            # sit at the top, not floating in the middle). Centred list tables
+            # have uniform short values, so centre them vertically too.
+            cell.vertical_alignment = (
+                WD_ALIGN_VERTICAL.CENTER if centered else WD_ALIGN_VERTICAL.TOP
+            )
             p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            p.alignment = (
+                WD_ALIGN_PARAGRAPH.CENTER if centered else WD_ALIGN_PARAGRAPH.JUSTIFY
+            )
             add_run(p, str(val) if val is not None else "")
 
     if col_widths_inches:
