@@ -38,10 +38,27 @@ class TestZeroFigures:
         assert by_label["Total Revenue"] == ["5,000.00", "4,500.00"]
 
     def test_prose_still_uses_a_dash_not_zero(self, master, generate):
-        """fmt_num's default is unchanged — only the table opted in."""
+        """fmt_num's default is unchanged — callers opt in explicitly."""
         from loader import fmt_num
         assert fmt_num(0) == "-"
         assert fmt_num(0, zero="0.00") == "0.00"
+
+    def test_nil_revenue_reads_as_zero_in_section_19(self, master, generate):
+        """Reported: '...revenue from operations of the company is Rs. -/-'."""
+        master.set_financial("Total Revenue", current=0)
+        master.set_financial("Total Expenses", current=989.03)
+        text = all_text(generate(master))
+        assert "Rs. -/-" not in text
+        assert "revenue from operations of the company is Rs. 0.00/-" in text
+
+    def test_nil_pat_reads_as_zero_in_state_of_affairs(self, master, generate):
+        """§10 and §12 use the same 'Rs. {}/-' construction as §19."""
+        for label in ("Total Revenue", "Total Expenses", "Current Tax",
+                      "Deferred Tax", "Excess/short provision relating to earlier tax"):
+            master.set_financial(label, current=0)
+        text = all_text(generate(master))
+        assert "Rs. -/-" not in text
+        assert "Rs. 0.00/-" in text
 
 
 # ---------------------------------------------------------------------------
@@ -306,37 +323,77 @@ class TestShareholdersExcel:
         build_shareholders_excel(load_master(master.path), str(out))
         return str(out)
 
+    @staticmethod
+    def _header_row(ws):
+        """Row holding 'Sr. No.' — the sheet has a letterhead above it."""
+        for r in range(1, ws.max_row + 1):
+            if str(ws.cell(row=r, column=1).value or "").strip() == "Sr. No.":
+                return r
+        raise AssertionError("header row not found")
+
+    @staticmethod
+    def _sheet_text(ws):
+        return "\n".join(str(c.value) for row in ws.iter_rows() for c in row
+                          if c.value is not None)
+
     def test_headers_match_the_mgt7a_sheet(self, master, tmp_path):
         from gen_final_set import MGT7A_SHAREHOLDER_HEADERS
         ws = load_workbook(self._build(master, tmp_path))["Shareholders"]
-        hdr = [ws.cell(row=4, column=i).value
+        hdr_row = self._header_row(ws)
+        hdr = [ws.cell(row=hdr_row, column=i).value
                for i in range(1, len(MGT7A_SHAREHOLDER_HEADERS) + 1)]
         assert hdr == MGT7A_SHAREHOLDER_HEADERS
-        assert hdr[0] == "Sr. No."
         assert hdr[-1] == "Total amount of securities held (in INR)"
 
     def test_one_row_per_shareholder_plus_totals(self, master, tmp_path):
         from loader import load_master
         n = len(load_master(master.path)["shareholders"])
         ws = load_workbook(self._build(master, tmp_path))["Shareholders"]
-        used = [r for r in range(5, ws.max_row + 1) if ws.cell(row=r, column=5).value]
+        first = self._header_row(ws) + 1
+        used = [r for r in range(first, ws.max_row + 1) if ws.cell(row=r, column=5).value]
         assert len(used) == n + 1          # shareholders + Total row
-        assert ws.cell(row=5 + n, column=5).value == "Total"
+        assert ws.cell(row=first + n, column=5).value == "Total"
 
     def test_excel_and_word_carry_the_same_rows(self, master, generate, tmp_path):
         ws = load_workbook(self._build(master, tmp_path))["Shareholders"]
-        xl_names = [ws.cell(row=r, column=5).value for r in range(5, ws.max_row + 1)
+        first = self._header_row(ws) + 1
+        xl_names = [ws.cell(row=r, column=5).value for r in range(first, ws.max_row + 1)
                     if ws.cell(row=r, column=5).value]
         tbl = find_table(generate(master), "Sr. No.")
         doc_names = [r.cells[4].text.strip() for r in tbl.rows[1:]]
         assert xl_names == doc_names
 
-    def test_company_name_is_in_the_title_block(self, master, tmp_path):
+    def test_sheet_carries_the_full_company_letterhead(self, master, tmp_path):
+        """Same identity block the .docx letterhead prints."""
         from loader import load_master
-        name = load_master(master.path)["company"]["name"]
+        co = load_master(master.path)["company"]
         ws = load_workbook(self._build(master, tmp_path))["Shareholders"]
-        assert ws["A1"].value == name
-        assert "MGT-7A" in ws["A2"].value
+        text = self._sheet_text(ws)
+        assert co["name"] in text
+        assert f"CIN: {co['cin']}" in text
+        assert f"Reg. office: {co['address']}" in text
+        assert f"E-mail: {co['email']}" in text
+        assert f"Contact No. {co['phone']}" in text
+
+    def test_letterhead_sits_above_the_header_row(self, master, tmp_path):
+        from loader import load_master
+        co = load_master(master.path)["company"]
+        ws = load_workbook(self._build(master, tmp_path))["Shareholders"]
+        hdr_row = self._header_row(ws)
+        assert ws.cell(row=1, column=1).value == co["name"]
+        above = "\n".join(str(ws.cell(row=r, column=1).value)
+                           for r in range(1, hdr_row))
+        assert "MGT-7A" in above
+        assert hdr_row > 5, "letterhead should occupy the rows above the table"
+
+    def test_website_line_only_when_the_company_has_one(self, master, tmp_path):
+        master.set_kv("Company", "Website (optional)", "www.example-sample.com")
+        ws = load_workbook(self._build(master, tmp_path))["Shareholders"]
+        assert "Website: www.example-sample.com" in self._sheet_text(ws)
+
+        master.set_kv("Company", "Website (optional)", None)
+        ws2 = load_workbook(self._build(master, tmp_path))["Shareholders"]
+        assert "Website:" not in self._sheet_text(ws2)
 
     def test_companion_filename_tracks_the_docx(self):
         import app_main

@@ -691,7 +691,9 @@ def section_directors_report(doc, data):
     # 10. State of affairs \u2014 branch by profit vs loss
     _heading_numbered(doc, 10, "Brief description of state of Company\u2019s affairs:")
     pat_value = fin["pat"]["current"]
-    pat_str = fmt_num(pat_value)
+    # Money amount rendered as "Rs. {}/-" here and in §12 — a nil figure must
+    # read 0.00, never a dash.
+    pat_str = fmt_num(pat_value, zero="0.00")
     is_profit = not (isinstance(pat_value, (int, float)) and pat_value < 0)
     if is_profit:
         outcome = f"earned the net profit of Rs. {pat_str}/- (In {unit})"
@@ -814,20 +816,24 @@ def section_directors_report(doc, data):
     add_bordered_table(doc, ["S. No.", "Particulars", "Details"], rule85_rows,
                        col_widths_inches=[0.6, 2.7, 3.2])
 
-    # 19. Highlights — branch label by profit/loss
+    # 19. Highlights — branch label by profit/loss.
+    # These are money amounts followed by "/-", so a nil figure reads as 0.00,
+    # not as a dash ("Rs. -/-").
     _heading_numbered(doc, 19, "Financial summary or highlights:")
     pat_cur = fin["pat"]["current"]
     is_loss = isinstance(pat_cur, (int, float)) and pat_cur < 0
+    revenue_cur = fmt_num(fin["total_revenue"]["current"], zero="0.00")
+    pat_amount = fmt_num(pat_cur, zero="0.00")
     if is_loss:
         _justify(doc,
             f"During the Financial Year {agm['fy_label']}, revenue from operations of the company is Rs. "
-            f"{fmt_num(fin['total_revenue']['current'])}/- (In {unit}) and Net Loss is Rs. "
-            f"{fmt_num(pat_cur)}/- (In {unit}).")
+            f"{revenue_cur}/- (In {unit}) and Net Loss is Rs. "
+            f"{pat_amount}/- (In {unit}).")
     else:
         _justify(doc,
             f"During the Financial Year {agm['fy_label']}, revenue from operations of the company is Rs. "
-            f"{fmt_num(fin['total_revenue']['current'])}/- (In {unit}) and Net Profit after Tax (PAT) is Rs. "
-            f"{fmt_num(pat_cur)}/- (In {unit}).")
+            f"{revenue_cur}/- (In {unit}) and Net Profit after Tax (PAT) is Rs. "
+            f"{pat_amount}/- (In {unit}).")
 
     # 20. Change in nature
     _heading_numbered(doc, 20, "Change in the nature of business, if any:")
@@ -1937,24 +1943,57 @@ def build_shareholders_excel(data, out_path):
     header_fill = PatternFill("solid", start_color="C5D9F1")
     centered = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    company = data["company"]["name"]
+    co = data["company"]
     fy_end = data["agm"]["fy_end_date"]
     n_cols = len(MGT7A_SHAREHOLDER_HEADERS)
     last_col = get_column_letter(n_cols)
 
-    ws.merge_cells(f"A1:{last_col}1")
-    ws["A1"] = company
-    ws["A1"].font = Font(name="Times New Roman", size=13, bold=True)
-    ws["A1"].alignment = centered
-    ws.row_dimensions[1].height = 24
+    # Full company letterhead, mirroring add_letterhead() in the .docx:
+    # name, (former name), CIN, registered office, contact line, then a rule.
+    contact_parts = [f"E-mail: {co['email']}"]
+    if co.get("website"):
+        contact_parts.append(f"Website: {co['website']}")
+    contact_parts.append(f"Contact No. {co['phone']}")
 
-    ws.merge_cells(f"A2:{last_col}2")
-    ws["A2"] = f"Details of Shareholder or Debenture holder (MGT-7A) as on {fy_end}"
-    ws["A2"].font = Font(name="Times New Roman", size=11, bold=True)
-    ws["A2"].alignment = centered
-    ws.row_dimensions[2].height = 20
+    letterhead = [(co["name"], 16, True)]
+    if co.get("old_name"):
+        letterhead.append((f"(Formerly Known As {co['old_name']})", 10, False))
+    letterhead += [
+        (f"CIN: {co['cin']}", 11, True),
+        (f"Reg. office: {co['address']}", 10, True),
+        ("      ".join(contact_parts), 10, True),
+    ]
 
-    hdr_row = 4
+    row = 0
+    for text, size, bold in letterhead:
+        row += 1
+        ws.merge_cells(f"A{row}:{last_col}{row}")
+        cell = ws.cell(row=row, column=1, value=text)
+        cell.font = Font(name="Times New Roman", size=size, bold=bold)
+        cell.alignment = centered
+        ws.row_dimensions[row].height = 26 if size >= 16 else 18
+
+    # Rule under the letterhead — a bottom border across the merged width.
+    rule = Side(style="medium", color="000000")
+    for i in range(1, n_cols + 1):
+        ws.cell(row=row, column=i).border = Border(bottom=rule)
+
+    row += 1
+    ws.merge_cells(f"A{row}:{last_col}{row}")
+    title = ws.cell(row=row, column=1,
+                    value=f"Details of Shareholder or Debenture holder (MGT-7A) as on {fy_end}")
+    title.font = Font(name="Times New Roman", size=12, bold=True, underline="single")
+    title.alignment = centered
+    ws.row_dimensions[row].height = 24
+
+    row += 1
+    ws.merge_cells(f"A{row}:{last_col}{row}")
+    sub = ws.cell(row=row, column=1,
+                  value="TYPE OF SHARES: EQUITY          AMOUNT PER SHARE (In Rs): 10.00/-")
+    sub.font = Font(name="Times New Roman", size=10, bold=True)
+    sub.alignment = centered
+
+    hdr_row = row + 2
     for i, h in enumerate(MGT7A_SHAREHOLDER_HEADERS, start=1):
         c = ws.cell(row=hdr_row, column=i, value=h)
         c.font = header_font
