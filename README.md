@@ -8,7 +8,7 @@
 
 ---
 
-## What is this, in plain words?
+## What is AGM Final Set?
 
 Under the **Companies Act, 2013** (Section 96), every Private Limited Company in India must hold an **Annual General Meeting (AGM)** with its shareholders every year. For each AGM, the company's **CA (Chartered Accountant)** or **CS (Company Secretary)** prepares a bundle of documents: the Notice calling the meeting, the Directors' Report, lists of shareholders and directors, attendance sheets, resolutions, and letters to the auditor and the **RoC (Registrar of Companies)**.
 
@@ -39,7 +39,7 @@ Typing the Final Set in Word by hand usually means copying last year's file and 
 
 ## Contents
 
-1. [What is this, in plain words?](#what-is-this-in-plain-words)
+1. [What is AGM Final Set?](#what-is-agm-final-set)
 2. [Who needs it?](#who-needs-it)
 3. [What documents does it make?](#what-documents-does-it-make)
 4. [Privacy: your client data never leaves your computer](#privacy-your-client-data-never-leaves-your-computer)
