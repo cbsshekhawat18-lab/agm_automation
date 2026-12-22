@@ -2,9 +2,10 @@
 
 How **AGM Final Set** handles your data.
 
-AGM Final Set is a desktop application that generates the complete AGM Final Set as one Microsoft Word document for an Indian Private Limited company — **running entirely on your computer**. This page explains exactly what data the application reads, where it lives, and what we do (and don't) do with it.
+AGM Final Set is a desktop application that generates the complete AGM (Annual General Meeting) Final Set as one Microsoft Word document for an Indian Private Limited company — **running entirely on your computer**. This page explains exactly what data the application reads, where it lives, and what we do (and don't) do with it.
 
 **Effective date:** June 1, 2026
+**Last updated:** December 23, 2026 (clarified which files are written; no change in behaviour)
 **Publisher:** Chandrabhan Shekhawat — Gigai Kripa Services
 **Contact:** [bug reports / privacy questions — see end of page]
 
@@ -12,7 +13,7 @@ AGM Final Set is a desktop application that generates the complete AGM Final Set
 
 ## 🔒 100% on your device. Nothing uploaded. Ever.
 
-AGM Final Set reads a single Excel file (`Master_Input.xlsx`) that you place next to the application, and writes a single Word file (`Final_Set.docx`) to a folder next to the application. **Your client data never leaves your computer.** There is no AGM Final Set server. There are no analytics. There are no third-party AI calls. There are no automatic update checks. The application makes **no network requests of any kind**.
+AGM Final Set reads a single Excel file (`Master_Input.xlsx`) that you place next to the application, and writes a Word file (`Final_Set_<date-time>_IST.docx`) plus a shareholders Excel file (`List_of_Shareholders_<date-time>_IST.xlsx`) to the `output/` folder next to the application. **Your client data never leaves your computer.** There is no AGM Final Set server. There are no analytics. There are no third-party AI calls. There are no automatic update checks. The application makes **no network requests of any kind**.
 
 ---
 
@@ -29,6 +30,8 @@ Every feature in the application serves this purpose. We do not bundle unrelated
 - Reads `Master_Input.xlsx` from the folder containing the application, **only when you launch the application**.
 - Validates the data (required fields, date sanity, internal contradictions) and shows a structured report on the console.
 - Generates a timestamped `Final_Set_YYYY-MM-DD_HH-MM-SS_IST.docx` in the `output/` subfolder of the application folder.
+- Generates a companion `List_of_Shareholders_YYYY-MM-DD_HH-MM-SS_IST.xlsx` (the shareholder list in the MCA MGT-7A layout) in the same `output/` subfolder.
+- Fills in a few **blank, auto-derived cells** on the `Company` tab of your own `Master_Input.xlsx` (AGM Day, AGM Date in Words, and the share-capital description sentences), so you can see the derived values next time you open the file. Cells you have typed into are never overwritten.
 - Opens the generated document in your operating system's default Word viewer.
 - Ships with two starter templates — `Master_Input_DEMO.xlsx` (pre-filled with fictional sample data) and `Master_Input_EMPTY.xlsx` (blank). You pick whichever you want to use.
 
@@ -59,6 +62,8 @@ Everything AGM Final Set touches lives on **your computer's disk**, in the folde
 |---|---|
 | `Master_Input.xlsx` | Your client's AGM data — company name, CIN, address, AGM date/venue, directors, shareholders, board meetings, financials, auditor details, related party transactions, applicability toggles. **You create and own this file.** |
 | `output/Final_Set_*.docx` | Each generation produces a new timestamped Word document with the complete AGM final set. The application never deletes old outputs — you control retention. |
+| `output/List_of_Shareholders_*.xlsx` | The shareholder list from your Master, in the MCA MGT-7A layout, written alongside each Word document. |
+| `agm_final_set_error.log` | Written next to the application **only if it crashes** — contains the technical error message to help diagnose the problem. Delete it any time. |
 | `Master_Input_DEMO.xlsx` *(shipped)* | A fictional sample (ABC SAMPLE PRIVATE LIMITED) so you can try the app without preparing client data first. |
 | `Master_Input_EMPTY.xlsx` *(shipped)* | A blank template you can rename and fill from scratch. |
 
@@ -75,7 +80,7 @@ This is a desktop binary. It uses only standard operating-system file I/O permis
 | Permission | Why AGM Final Set needs it |
 |---|---|
 | Local file read | To read `Master_Input.xlsx` from the application's own folder. |
-| Local file write | To write `output/Final_Set_*.docx` into the `output/` subfolder of the application's own folder. |
+| Local file write | To write `output/Final_Set_*.docx` and `output/List_of_Shareholders_*.xlsx` into the `output/` subfolder of the application's own folder, and to fill blank auto-derived cells in `Master_Input.xlsx`. |
 | Open a file | When generation is done, the application invokes the OS default viewer (`open` on macOS, `start` on Windows) to display the generated `.docx`. |
 
 The application requests **no network access**, **no microphone**, **no camera**, **no contacts**, **no location**, **no system file scanning**, and **no admin/root**.
@@ -87,7 +92,7 @@ The application requests **no network access**, **no microphone**, **no camera**
 The application makes **zero network calls**. You can verify this two ways:
 
 1. **Run it offline.** Disconnect from Wi-Fi entirely and the application works exactly the same.
-2. **Audit the source.** The full source ships with the binary release and is published in the public GitHub repository. Search for `urllib`, `requests`, `http`, `socket`, `urlopen` — there are no outbound calls anywhere in the application logic.
+2. **Audit the source.** The full source is published in the public GitHub repository. Search for `urllib`, `requests`, `http`, `socket`, `urlopen` — there are no outbound calls anywhere in the application logic.
 
 There is no telemetry, no crash reporting, no analytics endpoint, no feature-flag service, no cloud LLM endpoint, no auto-update check, and no license server.
 
@@ -107,7 +112,7 @@ Because there is no server, there is no separate copy of your data for us to del
 
 ## Limited Use of user data
 
-In plain English: **AGM Final Set reads your `Master_Input.xlsx` only to generate the `Final_Set.docx` described above.** It is never transferred to anyone (including us — there is no "us" with a server), never used for ads, and never reviewed by a human.
+In plain English: **AGM Final Set reads your `Master_Input.xlsx` only to generate the output files described above.** It is never transferred to anyone (including us — there is no "us" with a server), never used for ads, and never reviewed by a human.
 
 The application performs no network communication of any kind. The only data movement is **disk → application memory → disk**, all on your computer.
 
@@ -143,4 +148,4 @@ We don't operate a server — there's no support ticket system, no data-export e
 
 © 2026 Chandrabhan Shekhawat · **Gigai Kripa Services**. All rights reserved.
 
-AGM Final Set is released under the MIT License. Source ships with the release package and is published on GitHub for reviewability.
+AGM Final Set is released under the MIT License. The source is published on GitHub for reviewability.

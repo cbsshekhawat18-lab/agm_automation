@@ -1,8 +1,10 @@
 # AGM Final Set — Usage & Logic Reference
 
+**AGM = Annual General Meeting.** The *AGM Final Set* is the bundle of documents an Indian Private Limited Company prepares for its yearly AGM (Notice, Directors' Report, AOC-2, lists, resolutions, letters). New here? Start with the [README](README.md), which explains what the tool is, who it is for, and how to install it on Windows and Mac.
+
 This document explains the **workflow**, the **logic behind every section**, and **what each toggle changes in the output**. Read this once and you'll know exactly which cell in `Master_Input.xlsx` controls which line in `Final_Set.docx`.
 
-> **Privacy note (CA / CS-grade):** This application runs entirely on your local machine. **No data ever leaves your computer.** No internet connection is used, no server is contacted, no telemetry is collected. Your client data is as confidential as anything else on your hard drive. See [README → Privacy & Confidentiality](README.md#-privacy--confidentiality--read-this-first) for the full statement.
+> **Privacy note (CA / CS-grade):** This application runs entirely on your local machine. **No data ever leaves your computer.** No internet connection is used, no server is contacted, no telemetry is collected. Your client data is as confidential as anything else on your hard drive. See [README → Privacy & Confidentiality](README.md#privacy-your-client-data-never-leaves-your-computer) for the full statement.
 
 ## Table of Contents
 
@@ -18,20 +20,21 @@ This document explains the **workflow**, the **logic behind every section**, and
 
 ## How to Use
 
-### 1. Get the app
-- **Mac**: download `AGM_Final_Set-macos-vX.Y.Z.zip` from [Releases](#), unzip, double-click `AGM_Final_Set`.
-- **Windows**: download `AGM_Final_Set-windows-vX.Y.Z.zip`, unzip, double-click `AGM_Final_Set.exe`.
+The full step-by-step beginner guide for **Windows** and **Mac** (download, unzip, allowing the unsigned app, first run, second run) is in the **README**:
 
-### 2. First run
-The app sees there's no `Master_Input.xlsx` next to it, copies the demo template, opens it in Excel, and exits. **This is expected.** Fill the template with your client's data and save.
+- [How to use on Windows](README.md#how-to-use-on-windows)
+- [How to use on Mac](README.md#how-to-use-on-mac) (the Mac download is for Apple Silicon M1 or newer; Intel Macs use the [source route](README.md#run-from-source-code-intel-mac-linux-developers))
+- [Full forms of every abbreviation](README.md#glossary-full-forms-of-abbreviations)
 
-### 3. Second run
-The app reads `Master_Input.xlsx` from its own folder, generates `output/Final_Set.docx` **plus `output/List_of_Shareholders_<stamp>.xlsx`** (the shareholder list in MGT-7A layout), and opens the doc automatically.
+In short:
 
-### 4. Per-client workflow
-1. Make a copy of the app folder per client (e.g. `AGM_Acme/`, `AGM_Beta/`).
-2. Edit each `Master_Input.xlsx` independently.
-3. Run the app inside that folder. Both output files land in `output/` next to the binary.
+1. **Get the app.** Download `AGM_Final_Set-windows-<version>.zip` or `AGM_Final_Set-macos-<version>.zip` from the [latest release](https://github.com/cbsshekhawat18-lab/agm_automation/releases/latest) and unzip it to its own folder.
+2. **First run.** Double-click `AGM_Final_Set.exe` (Windows) or `AGM_Final_Set` (Mac). With no `Master_Input.xlsx` next to it, the app copies the demo template there, opens it in Excel and exits. **This is expected.** (To start blank instead, rename `Master_Input_EMPTY.xlsx` to `Master_Input.xlsx` before the first run.)
+3. **Fill and save** `Master_Input.xlsx` with your client's data, then close Excel.
+4. **Second run.** Double-click the app again. It validates the file, then writes `output/Final_Set_<date-time>_IST.docx` **plus `output/List_of_Shareholders_<date-time>_IST.xlsx`** (the shareholder list in MGT-7A layout), and opens the Word file.
+5. **Per client.** Keep one app folder per client (e.g. `AGM_Acme/`, `AGM_Beta/`), each with its own `Master_Input.xlsx` and `output/`.
+
+> Running from source instead? Put the file at `master/Master_Input.xlsx` and double-click `Generate Final Set.bat` / `Generate Final Set.command`. That route writes `output/Final_Set.docx` (overwritten on each run) and no shareholders Excel; `python app_main.py` gives the timestamped files instead.
 
 ---
 
@@ -294,10 +297,10 @@ These don't need a toggle — the loader sets them YES automatically when the da
 | `ChangeInBusinessNature` auto-set YES | Any row in `BusinessNatureChanges` tab |
 | `ChangeInShareCapital` auto-set YES | Any row in `ShareCapitalChanges` tab |
 | Maternity branch flips to "complies" | `Female Employees Count > 0` (overrides toggle if set to NO) |
-| Director list "as on FY end" filter | Excludes directors with `Appointment Date > Current FY End Date` |
+| List of Directors page | **No date filter** — every director on the `Directors` tab is listed (see §6 above). A director appointed after FY end is still listed, and DR §21 uses the "After the end of financial year" wording for them |
 | §21 trailing sentence per regularization | "After the end of financial year" if appt > FY end; else "During the year" |
-| Capital descriptions | Auto-built from numeric inputs if Description field is blank |
-| AGM Day / AGM Date in Words | Auto-derived from AGM Date if blank |
+| Capital descriptions | Auto-built from numeric inputs if Description field is blank (and written back into the blank cell of `Master_Input.xlsx` — close the file in Excel first so this can be saved) |
+| AGM Day / AGM Date in Words | Auto-derived from AGM Date if blank (and written back into the blank cell of `Master_Input.xlsx`) |
 | PBT / PAT | Computed from Revenue, Expenses, Taxes if blank in Financials |
 | State of affairs branch (§10) | "Profit" vs "Loss" wording chosen from PAT sign |
 | §19 wording | "Net Profit after Tax (PAT)" vs "Net Loss" chosen from PAT sign |
@@ -307,7 +310,13 @@ These don't need a toggle — the loader sets them YES automatically when the da
 
 ## Validation Rules
 
-`validate_master.py` runs before generation and **hard-stops** if anything required is missing.
+`validate_master.py` runs before generation and prints a report in three groups:
+
+- **X ERRORS** — must be fixed; **no document is generated** until they are.
+- **! WARNINGS** — likely mistakes; generation still goes ahead, but review them.
+- **i INFO** — things the app handled automatically, just so you know.
+
+Each line names the tab, row and field, so you can go straight to the cell.
 
 ### Required (always)
 - Every label on `Company` and `Auditor` tabs ending with `*` must be filled (unless it's an auto-derived field like AGM Day).
@@ -324,10 +333,17 @@ These don't need a toggle — the loader sets them YES automatically when the da
   financial year. It errors only if left blank *while* the `Financials` previous-year
   column has figures, which would otherwise be dropped silently.
 
-### What's NOT validated (will silently propagate)
-- Date sanity (appointment > cessation, AGM before FY end, etc.) — code accepts whatever the sheet says.
-- Toggle/data contradictions (e.g. Maternity NO with Female=5) — auto-overridden where possible, otherwise rendered as-is.
-- Internal contradictions inside one row (e.g. Date of Appointment in column E mentions one date while Description in column H quotes another).
+### Warnings (shown, but do not block)
+- Director `Date of Cessation` earlier than `Date of Appointment`.
+- Director marked `Regularise?=YES` who also has a `Date of Cessation`.
+- Director `Description` quoting an appointment date different from the `Date of Appointment` column.
+- AGM Date earlier than FY end.
+- Notice Dispatch Date after the AGM, or fewer than **21 days** before it (Section 101).
+- Toggle/data contradictions, e.g. `ChangeOfNameDuringYear=YES` with `Old Name` blank. Some are auto-overridden: `MaternityActApplicable=NO` with `Female Employees Count > 0` renders the "complies" branch anyway.
+
+### What's NOT validated
+- Whether the legal substance is right (correct resolution type, correct section for your facts). The output is a **draft for professional review** by a CA/CS.
+- Other date sanity beyond the checks above — the code accepts whatever the sheet says.
 
 Edit the Excel cells to fix the data; the code respects whatever you provide.
 
@@ -336,7 +352,8 @@ Edit the Excel cells to fix the data; the code respects whatever you provide.
 ## Tips
 
 - **One Master file per client.** Keep a separate copy of the app folder per company so each has its own `Master_Input.xlsx` and `output/`.
-- **Re-run is safe.** Each run creates a NEW timestamped `Final_Set_YYYY-MM-DD_HH-MM-SS_IST.docx` in `output/` — previous outputs are preserved.
+- **Re-run is safe.** Each run of the app creates a NEW timestamped `Final_Set_YYYY-MM-DD_HH-MM-SS_IST.docx` in `output/` — previous outputs are preserved. (Exception: the source-mode launchers `Generate Final Set.bat` / `.command` overwrite `output/Final_Set.docx`.)
+- **Save and close Excel before running**, so the app reads your latest values and can fill auto-derived cells.
 - **Logic changes** (e.g. wording tweaks) require editing Python in `scripts/gen_final_set.py`. Re-build the binary after editing.
 - **Schema changes** to `Master_Input.xlsx` need matching loader updates in `scripts/loader.py`.
 

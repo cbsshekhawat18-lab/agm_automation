@@ -1,6 +1,6 @@
 # Contributing to AGM Final Set
 
-Thanks for taking the time to contribute! AGM Final Set is a free, open-source desktop tool for Indian CA / CS firms. Bug reports, ideas, doc improvements, and pull requests are all welcome.
+Thanks for taking the time to contribute! AGM Final Set (AGM = Annual General Meeting; repository `agm_automation`) is a free, open-source desktop tool for Indian CA / CS firms. Bug reports, ideas, doc improvements, and pull requests are all welcome.
 
 > 📜 By participating, you agree to our [Code of Conduct](CODE_OF_CONDUCT.md).
 > 🔒 Please don't post real client data in issues or PRs — use the demo file (`Master_Input_DEMO.xlsx`) or fully fictional values.
@@ -34,6 +34,7 @@ Run the CLI against your own master file:
 ```bash
 # Uses master/Master_Input.xlsx by convention (gitignored — your real data
 # stays out of the repo). For testing, copy the demo file there:
+mkdir -p master
 cp sample/Master_Input_DEMO.xlsx master/Master_Input.xlsx
 python generate_final_set.py
 # Output: output/Final_Set.docx
