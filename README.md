@@ -1,5 +1,9 @@
 # AGM Final Set Automation
 
+### 🔒 Your client data never leaves your computer. 100% offline. 100% free.
+
+*Built for CA and CS firms that can't risk client confidentiality: no cloud, no upload, no login, no fee.*
+
 **AGM = Annual General Meeting.** This free app prepares the complete set of AGM documents (the **"AGM Final Set"**) for an **Indian Private Limited Company**. You fill in **one Excel file** and get **one ready-to-review Microsoft Word file**. It takes under a minute, runs on your own computer and needs no internet.
 
 > 🔒 **All your data stays on your computer. Nothing leaves it.**
