@@ -1,4 +1,4 @@
-# AGM Final Set Automation
+# AGM (Annual General Meeting) Final Set Automation
 
 ### 🔒 Your client data never leaves your computer. 100% offline. 100% free.
 

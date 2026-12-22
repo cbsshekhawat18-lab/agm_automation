@@ -1,4 +1,4 @@
-# AGM Final Set — Usage & Logic Reference
+# AGM (Annual General Meeting) Final Set — Usage & Logic Reference
 
 **AGM = Annual General Meeting.** The *AGM Final Set* is the bundle of documents an Indian Private Limited Company prepares for its yearly AGM (Notice, Directors' Report, AOC-2, lists, resolutions, letters). New here? Start with the [README](README.md), which explains what the tool is, who it is for, and how to install it on Windows and Mac.
 

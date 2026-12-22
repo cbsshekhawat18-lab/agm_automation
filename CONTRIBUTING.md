@@ -1,4 +1,4 @@
-# Contributing to AGM Final Set
+# Contributing to AGM (Annual General Meeting) Final Set
 
 Thanks for taking the time to contribute! AGM Final Set (AGM = Annual General Meeting; repository `agm_automation`) is a free, open-source desktop tool for Indian CA / CS firms. Bug reports, ideas, doc improvements, and pull requests are all welcome.
 

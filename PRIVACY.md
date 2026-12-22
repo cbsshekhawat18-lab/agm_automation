@@ -1,4 +1,4 @@
-# AGM Final Set — Privacy Policy
+# AGM (Annual General Meeting) Final Set — Privacy Policy
 
 How **AGM Final Set** handles your data.
 
