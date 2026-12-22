@@ -8,26 +8,6 @@
 
 ---
 
-## Contents
-
-1. [What is this, in plain words?](#what-is-this-in-plain-words)
-2. [Who needs it?](#who-needs-it)
-3. [What documents does it make?](#what-documents-does-it-make)
-4. [Privacy: your client data never leaves your computer](#privacy-your-client-data-never-leaves-your-computer)
-5. [Before you start](#before-you-start)
-6. [How to use on Windows](#how-to-use-on-windows)
-7. [How to use on Mac](#how-to-use-on-mac)
-8. [How to fill the Excel file](#how-to-fill-the-excel-file)
-9. [After the Word file is made: finishing checklist](#after-the-word-file-is-made-finishing-checklist)
-10. [Working on many clients](#working-on-many-clients)
-11. [Problems and questions (FAQ)](#problems-and-questions-faq)
-12. [Glossary: full forms of abbreviations](#glossary-full-forms-of-abbreviations)
-13. [Run from source code (Intel Mac, Linux, developers)](#run-from-source-code-intel-mac-linux-developers)
-14. [For maintainers: building and releasing](#for-maintainers-building-and-releasing)
-15. [License and contact](#license-and-contact)
-
----
-
 ## What is this, in plain words?
 
 Under the **Companies Act, 2013** (Section 96), every Private Limited Company in India must hold an **Annual General Meeting (AGM)** with its shareholders every year. For each AGM, the company's **CA (Chartered Accountant)** or **CS (Company Secretary)** prepares a bundle of documents: the Notice calling the meeting, the Directors' Report, lists of shareholders and directors, attendance sheets, resolutions, and letters to the auditor and the **RoC (Registrar of Companies)**.
@@ -54,6 +34,26 @@ Typing the Final Set in Word by hand usually means copying last year's file and 
 - Each fact is typed **once**, such as the company name, the AGM date or a director's DIN. The app puts it in every place it belongs.
 - **Yes/No switches** in the Excel decide which paragraphs appear. For example, if the auditor is being re-appointed, the auditor resolution and letters are added automatically. If not, they are left out.
 - Before writing anything, the app **checks your Excel**. It tells you exactly which cell is missing or contradictory, for example a Notice sent fewer than 21 days before the AGM.
+
+---
+
+## Contents
+
+1. [What is this, in plain words?](#what-is-this-in-plain-words)
+2. [Who needs it?](#who-needs-it)
+3. [What documents does it make?](#what-documents-does-it-make)
+4. [Privacy: your client data never leaves your computer](#privacy-your-client-data-never-leaves-your-computer)
+5. [Before you start](#before-you-start)
+6. [How to use on Windows](#how-to-use-on-windows)
+7. [How to use on Mac](#how-to-use-on-mac)
+8. [How to fill the Excel file](#how-to-fill-the-excel-file)
+9. [After the Word file is made: finishing checklist](#after-the-word-file-is-made-finishing-checklist)
+10. [Working on many clients](#working-on-many-clients)
+11. [Problems and questions (FAQ)](#problems-and-questions-faq)
+12. [Glossary: full forms of abbreviations](#glossary-full-forms-of-abbreviations)
+13. [Run from source code (Intel Mac, Linux, developers)](#run-from-source-code-intel-mac-linux-developers)
+14. [For maintainers: building and releasing](#for-maintainers-building-and-releasing)
+15. [License and contact](#license-and-contact)
 
 ---
 
