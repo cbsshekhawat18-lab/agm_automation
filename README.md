@@ -2,6 +2,11 @@
 
 **AGM = Annual General Meeting.** This free app prepares the complete set of AGM documents (the **"AGM Final Set"**) for an **Indian Private Limited Company**. You fill in **one Excel file** and get **one ready-to-review Microsoft Word file**. It takes under a minute, runs on your own computer and needs no internet.
 
+> 🔒 **All your data stays on your computer. Nothing leaves it.**
+> The app works fully offline. It never uploads, sends or shares your client data, and has no server, no account and no tracking. You can turn off Wi-Fi and it works the same.
+>
+> 🆓 **Free for everyone.** No fee, no subscription, no license key. CA/CS firms and companies can use it for client work at no cost (MIT License).
+
 **[⬇ Download the latest version](https://github.com/cbsshekhawat18-lab/agm_automation/releases/latest)** · [How to use on Windows](#how-to-use-on-windows) · [How to use on Mac](#how-to-use-on-mac) · [Full form of every abbreviation](#glossary-full-forms-of-abbreviations) · [Cell-by-cell reference (USAGE.md)](USAGE.md)
 
 > **About the names:** the GitHub repository is called **`agm_automation`**, which stands for *Annual General Meeting Automation*. The product is called **AGM Final Set**, and the program you double-click is **`AGM_Final_Set`** (`AGM_Final_Set.exe` on Windows). All three names refer to this same tool.
